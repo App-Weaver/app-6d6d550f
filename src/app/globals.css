@@ -65,6 +65,18 @@ body {
   }
 }
 
+@keyframes ambient-sunbeam {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: translateX(0px) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(6px) scale(1.02);
+  }
+}
+
 .animate-notice-in {
   animation: notice-in 200ms ease-out;
 }
@@ -79,6 +91,10 @@ body {
 
 .orchid-effect-rise {
   animation: orchid-effect-rise 900ms ease-out forwards;
+}
+
+.ambient-sunbeam {
+  animation: ambient-sunbeam 12s ease-in-out infinite;
 }
 
 .reduced-motion-enabled *,

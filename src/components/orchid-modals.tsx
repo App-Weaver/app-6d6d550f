@@ -7,6 +7,7 @@ import {
   HeartHandshake,
   RotateCcw,
   Sparkles,
+  Sprout,
   Sun,
   X,
 } from "lucide-react";
@@ -14,6 +15,8 @@ import { getBloomColor, getSpecies } from "@/lib/orchid-catalog";
 import {
   diagnoseOrchid,
   getPlantIssues,
+  getPollinationCooldownRemainingMs,
+  MAX_GARDEN_ORCHIDS,
   type AwaySummary,
   type BloomDiscoveryEvent,
   type OrchidPlant,
@@ -299,6 +302,12 @@ export function DiagnosisModal({
               <p className="text-xs text-[#52605A]">
                 {species.name} · Ideal light: {species.idealLight}
               </p>
+              {plant.isSeedling && plant.parentNames && (
+                <p className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#F3E8F0] px-2 py-0.5 text-[10px] font-medium text-[#7A3F68]">
+                  <Sprout className="h-3 w-3" />
+                  Seedling of {plant.parentNames[0]} × {plant.parentNames[1]}
+                </p>
+              )}
             </div>
           </div>
           <button
@@ -434,6 +443,216 @@ export function DiagnosisModal({
               </div>
             </div>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CrossPollinateModal({
+  bloomingOrchids,
+  totalOrchidCount,
+  discoveredVariants,
+  nowMs,
+  onPollinate,
+  onClose,
+}: {
+  bloomingOrchids: OrchidPlant[];
+  totalOrchidCount: number;
+  discoveredVariants: Record<string, string[]>;
+  nowMs: number;
+  onPollinate: (parentAId: string, parentBId: string, nickname?: string) => void;
+  onClose: () => void;
+}) {
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    bloomingOrchids
+      .filter((o) => getPollinationCooldownRemainingMs(o, nowMs) === 0)
+      .slice(0, 2)
+      .map((o) => o.id),
+  );
+  const [nickname, setNickname] = useState("");
+
+  const isFull = totalOrchidCount >= MAX_GARDEN_ORCHIDS;
+
+  function toggleParent(id: string) {
+    setSelectedIds((prev) => {
+      if (prev.includes(id)) {
+        return prev.filter((item) => item !== id);
+      }
+      if (prev.length >= 2) {
+        return [prev[1], id];
+      }
+      return [...prev, id];
+    });
+  }
+
+  const parentA = bloomingOrchids.find((o) => o.id === selectedIds[0]) ?? null;
+  const parentB = bloomingOrchids.find((o) => o.id === selectedIds[1]) ?? null;
+
+  const readyToPollinate =
+    !isFull &&
+    Boolean(parentA && parentB) &&
+    getPollinationCooldownRemainingMs(parentA!, nowMs) === 0 &&
+    getPollinationCooldownRemainingMs(parentB!, nowMs) === 0;
+
+  const parentSpeciesIds = Array.from(
+    new Set([parentA?.speciesId, parentB?.speciesId].filter((id): id is string => Boolean(id))),
+  );
+  const undiscoveredCount = parentSpeciesIds.reduce((sum, spId) => {
+    const sp = getSpecies(spId);
+    const seen = new Set(discoveredVariants[spId] ?? []);
+    return sum + sp.colors.filter((c) => !seen.has(c.id)).length;
+  }, 0);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pollinate-title"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#1C2521]/45 p-4 backdrop-blur-[2px] sm:items-center"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="animate-notice-in max-h-[88vh] w-full max-w-md overflow-y-auto rounded-3xl border border-[#E6E2D8] bg-[#FCFBF8] p-5 shadow-xl"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="inline-flex items-center gap-1 text-xs font-semibold tracking-wide text-[#8B4F78] uppercase">
+              <Sparkles className="h-3.5 w-3.5" />
+              Cross-Pollination
+            </p>
+            <h2 id="pollinate-title" className="mt-0.5 text-lg font-semibold text-[#1C2521]">
+              Grow a Mystery Seedling
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close cross-pollination"
+            className="rounded-full p-1.5 text-[#52605A] transition hover:bg-[#EDE9DF]"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <p className="mt-1.5 text-xs leading-relaxed text-[#52605A]">
+          Select two blooming orchids to cross-pollinate. The resulting seedling matures through the
+          same calm care loop with boosted odds of revealing an undiscovered bloom color from its
+          parent species.
+        </p>
+
+        {isFull && (
+          <div className="mt-3 rounded-2xl border border-[#EEDCA8] bg-[#FDF9EC] px-3 py-2 text-xs text-[#7D520D]">
+            Your conservatory is full ({MAX_GARDEN_ORCHIDS}/{MAX_GARDEN_ORCHIDS}). Retire an orchid
+            in Check-Up to make room for a new seedling.
+          </div>
+        )}
+
+        {/* Blooming Parent Grid */}
+        <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+          {bloomingOrchids.map((plant) => {
+            const sp = getSpecies(plant.speciesId);
+            const color = getBloomColor(plant.speciesId, plant.revealedColorId);
+            const remMs = getPollinationCooldownRemainingMs(plant, nowMs);
+            const cooling = remMs > 0;
+            const secs = Math.ceil(remMs / 1000);
+            const selected = selectedIds.includes(plant.id);
+
+            return (
+              <button
+                key={plant.id}
+                type="button"
+                disabled={cooling}
+                onClick={() => toggleParent(plant.id)}
+                className={`flex flex-col items-center rounded-2xl border p-2.5 text-center transition active:scale-[0.98] ${
+                  cooling
+                    ? "cursor-not-allowed border-[#EAE6DD] bg-[#F5F2EB] opacity-65"
+                    : selected
+                      ? "border-[#8B4F78] bg-[#F8EFF5] shadow-xs"
+                      : "border-[#E6E2D8] bg-white hover:border-[#D4B4C9]"
+                }`}
+              >
+                <OrchidIllustration
+                  silhouette={sp.silhouette}
+                  stage="bloom"
+                  stageProgress={100}
+                  health={plant.health}
+                  lightPosition={plant.lightPosition}
+                  issues={getPlantIssues(plant)}
+                  revealedColor={color}
+                  reducedMotion
+                  size="sm"
+                />
+                <span className="mt-1 w-full truncate text-xs font-semibold text-[#1C2521]">
+                  {plant.nickname}
+                </span>
+                <span className="w-full truncate text-[10px] text-[#52605A]">{sp.commonName}</span>
+                {cooling ? (
+                  <span className="mt-1 rounded-full bg-[#EAE6DD] px-2 py-0.5 font-mono text-[10px] text-[#52605A]">
+                    Resting {secs}s
+                  </span>
+                ) : color ? (
+                  <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-[#52605A]">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full border border-black/15"
+                      style={{ backgroundColor: color.petal }}
+                    />
+                    {color.name}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Pair Summary */}
+        {parentA && parentB && (
+          <div className="mt-3.5 rounded-2xl border border-[#E5D3DF] bg-[#FAF4F8] px-3.5 py-2.5 text-xs text-[#4F2D45]">
+            <p className="font-semibold">
+              {parentA.nickname} × {parentB.nickname}
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#6B4660]">
+              {undiscoveredCount > 0
+                ? `${undiscoveredCount} undiscovered color${undiscoveredCount === 1 ? "" : "s"} left across ${parentSpeciesIds.length === 1 ? "this species" : "these species"} — boosted surprise odds!`
+                : "All colors discovered for these species — the seedling will still bloom in a surprise color."}
+            </p>
+          </div>
+        )}
+
+        {/* Optional Nickname */}
+        <label className="mt-3.5 block">
+          <span className="text-xs font-medium text-[#3C4A44]">Seedling nickname (optional)</span>
+          <input
+            type="text"
+            maxLength={32}
+            value={nickname}
+            onChange={(e) => setNickname(e.target.value)}
+            placeholder="Mystery Seedling"
+            className="mt-1 w-full rounded-xl border border-[#D8D2C5] bg-white px-3 py-2 text-sm text-[#1C2521] placeholder:text-[#8E9893] focus:border-[#8B4F78] focus:outline-none"
+          />
+        </label>
+
+        <div className="mt-4 flex gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 rounded-xl border border-[#D8D2C5] bg-white px-3 py-2.5 text-sm font-medium text-[#3C4A44] transition hover:bg-[#F3EFE6]"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!readyToPollinate}
+            onClick={() => {
+              if (!parentA || !parentB) return;
+              onPollinate(parentA.id, parentB.id, nickname);
+              onClose();
+            }}
+            className="flex-1 rounded-xl bg-[#8B4F78] px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-[#753E64] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Plant Seedling
+          </button>
         </div>
       </div>
     </div>

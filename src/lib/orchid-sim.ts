@@ -43,6 +43,10 @@ export interface OrchidPlant {
   cooldowns: Partial<Record<CareActionType, number>>;
   lastSimulatedAt: number;
   lastCareNote?: string;
+  isSeedling?: boolean;
+  parentNames?: [string, string];
+  parentSpeciesIds?: [string, string];
+  lastPollinatedAt?: number;
 }
 
 export interface BloomDiscoveryEvent {
@@ -105,6 +109,8 @@ export interface DiagnosisItem {
 }
 
 export const MAX_GARDEN_ORCHIDS = 12;
+
+export const POLLINATION_COOLDOWN_MS = 180_000;
 
 export const CARE_COOLDOWN_MS: Record<CareActionType, number> = {
   water: 40_000,
@@ -366,11 +372,19 @@ export function diagnoseOrchid(plant: OrchidPlant): DiagnosisItem[] {
 
 export function createOrchidPlant(
   speciesId: string,
-  options?: { nickname?: string; now?: number; starter?: boolean },
+  options?: {
+    nickname?: string;
+    now?: number;
+    starter?: boolean;
+    hiddenColorId?: string;
+    isSeedling?: boolean;
+    parentNames?: [string, string];
+    parentSpeciesIds?: [string, string];
+  },
 ): OrchidPlant {
   const species = getSpecies(speciesId);
   const now = options?.now ?? Date.now();
-  const hiddenColorId = pickRandomColorId(species.id);
+  const hiddenColorId = options?.hiddenColorId ?? pickRandomColorId(species.id);
 
   return {
     id: generateId(),
@@ -392,9 +406,14 @@ export function createOrchidPlant(
     bloomCount: 0,
     cooldowns: {},
     lastSimulatedAt: now,
-    lastCareNote: options?.starter
-      ? "Ready for its first drink of water."
-      : "Settled into fresh orchid bark.",
+    lastCareNote: options?.isSeedling
+      ? "A freshly potted mystery seedling with quiet promise."
+      : options?.starter
+        ? "Ready for its first drink of water."
+        : "Settled into fresh orchid bark.",
+    ...(options?.isSeedling ? { isSeedling: true } : {}),
+    ...(options?.parentNames ? { parentNames: options.parentNames } : {}),
+    ...(options?.parentSpeciesIds ? { parentSpeciesIds: options.parentSpeciesIds } : {}),
   };
 }
 
@@ -888,6 +907,122 @@ export function adoptOrchid(
   return { garden, plant };
 }
 
+export function getBloomingOrchids(garden: GardenState): OrchidPlant[] {
+  return garden.orchids.filter((o) => o.stage === "bloom");
+}
+
+export function getPollinationCooldownRemainingMs(
+  plant: OrchidPlant,
+  now = Date.now(),
+): number {
+  if (!plant.lastPollinatedAt) return 0;
+  return Math.max(0, plant.lastPollinatedAt + POLLINATION_COOLDOWN_MS - now);
+}
+
+/**
+ * Cross-pollinates two simultaneously blooming orchids to produce a mystery seedling.
+ * The seedling inherits one parent's species and receives boosted odds (75% weighted pool)
+ * of revealing an undiscovered bloom color from that species while keeping every listed
+ * color possible and hidden until bloom.
+ */
+export function crossPollinateOrchids(
+  inputGarden: GardenState,
+  parentAId: string,
+  parentBId: string,
+  nickname?: string,
+  now = Date.now(),
+): { garden: GardenState; seedling: OrchidPlant | null; error?: string } {
+  if (inputGarden.orchids.length >= MAX_GARDEN_ORCHIDS) {
+    return {
+      garden: inputGarden,
+      seedling: null,
+      error: `Your conservatory is full (${MAX_GARDEN_ORCHIDS} orchids). Retire one to make room for a seedling.`,
+    };
+  }
+
+  if (parentAId === parentBId) {
+    return {
+      garden: inputGarden,
+      seedling: null,
+      error: "Choose two different blooming orchids to cross-pollinate.",
+    };
+  }
+
+  const parentA = inputGarden.orchids.find((o) => o.id === parentAId);
+  const parentB = inputGarden.orchids.find((o) => o.id === parentBId);
+  if (!parentA || !parentB) {
+    return {
+      garden: inputGarden,
+      seedling: null,
+      error: "Both parent orchids must be in your conservatory.",
+    };
+  }
+
+  if (parentA.stage !== "bloom" || parentB.stage !== "bloom") {
+    return {
+      garden: inputGarden,
+      seedling: null,
+      error: "Both parent orchids must be in bloom to cross-pollinate.",
+    };
+  }
+
+  const remA = getPollinationCooldownRemainingMs(parentA, now);
+  const remB = getPollinationCooldownRemainingMs(parentB, now);
+  if (remA > 0 || remB > 0) {
+    const secs = Math.ceil(Math.max(remA, remB) / 1000);
+    return {
+      garden: inputGarden,
+      seedling: null,
+      error: `One of these orchids is still resting from pollination (${secs}s remaining).`,
+    };
+  }
+
+  const chosenSpeciesId =
+    parentA.speciesId === parentB.speciesId
+      ? parentA.speciesId
+      : Math.random() < 0.5
+        ? parentA.speciesId
+        : parentB.speciesId;
+
+  const species = getSpecies(chosenSpeciesId);
+  const discovered = new Set(inputGarden.discoveredVariants[species.id] ?? []);
+  const undiscovered = species.colors.filter((c) => !discovered.has(c.id));
+
+  let hiddenColorId: string;
+  if (undiscovered.length > 0 && Math.random() < 0.75) {
+    hiddenColorId = undiscovered[Math.floor(Math.random() * undiscovered.length)].id;
+  } else {
+    hiddenColorId = pickRandomColorId(species.id);
+  }
+
+  const existingSeedlings = inputGarden.orchids.filter((o) => o.isSeedling).length;
+  const defaultNickname =
+    existingSeedlings === 0
+      ? `Mystery ${species.commonName}`
+      : `Mystery Seedling #${existingSeedlings + 1}`;
+
+  const seedling = createOrchidPlant(species.id, {
+    nickname: nickname?.trim() || defaultNickname,
+    now,
+    hiddenColorId,
+    isSeedling: true,
+    parentNames: [parentA.nickname, parentB.nickname],
+    parentSpeciesIds: [parentA.speciesId, parentB.speciesId],
+  });
+
+  const nextOrchids = inputGarden.orchids.map((o) =>
+    o.id === parentA.id || o.id === parentB.id ? { ...o, lastPollinatedAt: now } : o,
+  );
+
+  const garden: GardenState = {
+    ...inputGarden,
+    orchids: [...nextOrchids, seedling],
+    updatedAt: now,
+  };
+
+  return { garden, seedling };
+}
+
 export function retireOrchid(
   inputGarden: GardenState,
   plantId: string,
@@ -965,6 +1100,32 @@ export function sanitizeGardenState(raw: unknown, now = Date.now()): GardenState
             cooldowns: o.cooldowns && typeof o.cooldowns === "object" ? o.cooldowns : {},
             lastSimulatedAt: typeof o.lastSimulatedAt === "number" ? o.lastSimulatedAt : now,
             lastCareNote: typeof o.lastCareNote === "string" ? o.lastCareNote.slice(0, 160) : undefined,
+            ...(o.isSeedling ? { isSeedling: true } : {}),
+            ...(Array.isArray(o.parentNames) &&
+            o.parentNames.length === 2 &&
+            typeof o.parentNames[0] === "string" &&
+            typeof o.parentNames[1] === "string"
+              ? {
+                  parentNames: [
+                    o.parentNames[0].slice(0, 40),
+                    o.parentNames[1].slice(0, 40),
+                  ] as [string, string],
+                }
+              : {}),
+            ...(Array.isArray(o.parentSpeciesIds) &&
+            o.parentSpeciesIds.length === 2 &&
+            typeof o.parentSpeciesIds[0] === "string" &&
+            typeof o.parentSpeciesIds[1] === "string"
+              ? {
+                  parentSpeciesIds: [
+                    getSpecies(o.parentSpeciesIds[0]).id,
+                    getSpecies(o.parentSpeciesIds[1]).id,
+                  ] as [string, string],
+                }
+              : {}),
+            ...(typeof o.lastPollinatedAt === "number"
+              ? { lastPollinatedAt: o.lastPollinatedAt }
+              : {}),
           };
         })
     : [];

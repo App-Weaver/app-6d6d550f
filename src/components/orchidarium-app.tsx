@@ -13,6 +13,7 @@ import {
   Flower2,
   Leaf,
   LogIn,
+  Moon,
   Plus,
   Shovel,
   Sparkles,
@@ -29,8 +30,10 @@ import { OrchidIllustration } from "@/components/orchid-illustration";
 import {
   AwaySummaryModal,
   BloomDiscoveryModal,
+  CrossPollinateModal,
   DiagnosisModal,
 } from "@/components/orchid-modals";
+import { getAmbientLightingTheme, getTimeOfDayPhase } from "@/lib/ambient-lighting";
 import {
   getBloomColor,
   getSpecies,
@@ -42,7 +45,9 @@ import {
   adoptOrchid,
   applyCareAction,
   createInitialGardenState,
+  crossPollinateOrchids,
   getActionCooldownRemainingMs,
+  getBloomingOrchids,
   getLightRelation,
   getPlantIssues,
   getPlantStatusBadge,
@@ -152,6 +157,7 @@ export function OrchidariumApp({
   const [awaySummary, setAwaySummary] = useState<AwaySummary | null>(null);
   const [discoveryQueue, setDiscoveryQueue] = useState<BloomDiscoveryEvent[]>([]);
   const [showDiagnosis, setShowDiagnosis] = useState(false);
+  const [showPollinate, setShowPollinate] = useState(false);
   const [showSwitcherMenu, setShowSwitcherMenu] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState<1 | 2>(1);
   const [syncState, setSyncState] = useState<"local" | "syncing" | "synced" | "offline">(
@@ -378,7 +384,13 @@ export function OrchidariumApp({
         }
         return;
       }
-      if (activeTab !== "garden" || showDiagnosis || awaySummary || discoveryQueue.length > 0) {
+      if (
+        activeTab !== "garden" ||
+        showDiagnosis ||
+        showPollinate ||
+        awaySummary ||
+        discoveryQueue.length > 0
+      ) {
         return;
       }
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -400,6 +412,7 @@ export function OrchidariumApp({
     goNext,
     goPrev,
     showDiagnosis,
+    showPollinate,
     showSwitcherMenu,
   ]);
 
@@ -446,6 +459,27 @@ export function OrchidariumApp({
     setActiveTab("garden");
     showToast(
       `Welcomed ${plant.nickname} to your conservatory! Its bloom color will be a surprise.`,
+      "positive",
+    );
+    persistGarden(nextGarden);
+  }
+
+  function handlePollinate(parentAId: string, parentBId: string, nickname?: string) {
+    const { garden: nextGarden, seedling, error } = crossPollinateOrchids(
+      garden,
+      parentAId,
+      parentBId,
+      nickname,
+    );
+    if (error || !seedling) {
+      showToast(error || "Could not cross-pollinate these orchids.", "caution");
+      return;
+    }
+    setGarden(nextGarden);
+    setSelectedIndex(nextGarden.orchids.length - 1);
+    setActiveTab("garden");
+    showToast(
+      `Planted ${seedling.nickname}! Care for it to reveal its surprise bloom color.`,
       "positive",
     );
     persistGarden(nextGarden);
@@ -553,10 +587,16 @@ export function OrchidariumApp({
   );
   const activeDiscovery = discoveryQueue[0] ?? null;
   const lightRel = getLightRelation(currentPlant.lightPosition, currentSpecies.idealLight);
+  const bloomingOrchids = useMemo(() => getBloomingOrchids(garden), [garden]);
+  const ambientLighting = useMemo(
+    () => getAmbientLightingTheme(getTimeOfDayPhase(nowMs), currentPlant.lightPosition),
+    [nowMs, currentPlant.lightPosition],
+  );
 
   return (
     <div
-      className={`flex min-h-screen flex-col bg-[#F8F6F1] text-[#1C2521] ${
+      style={{ background: ambientLighting.pageBackground }}
+      className={`flex min-h-screen flex-col text-[#1C2521] transition-colors duration-1000 ${
         garden.reducedMotion ? "reduced-motion-enabled" : ""
       }`}
     >
@@ -693,7 +733,9 @@ export function OrchidariumApp({
                     />
                   </div>
                   <p className="text-[11px] text-[#52605A]">
-                    {currentSpecies.name} · Day {Math.max(1, Math.floor(currentPlant.ageDays) + 1)}
+                    {currentSpecies.name}
+                    {currentPlant.isSeedling ? " · Seedling" : ""} · Day{" "}
+                    {Math.max(1, Math.floor(currentPlant.ageDays) + 1)}
                     {garden.orchids.length > 1
                       ? ` · ${safeIndex + 1}/${garden.orchids.length}`
                       : ""}
@@ -701,14 +743,26 @@ export function OrchidariumApp({
                 </div>
               </button>
 
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-xs backdrop-blur-xs ${badgeClasses(
-                  currentBadge.tone,
-                )}`}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${dotColor(currentBadge.tone)}`} />
-                {currentBadge.label}
-              </span>
+              <div className="flex items-center gap-1.5">
+                {currentPlant.stage === "bloom" && bloomingOrchids.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPollinate(true)}
+                    className="animate-notice-in inline-flex items-center gap-1 rounded-full border border-[#DEC2D5] bg-[#F8EDF4]/95 px-2.5 py-1.5 text-xs font-semibold text-[#7D3A69] shadow-xs backdrop-blur-xs transition hover:bg-[#F3E2EE] active:scale-95"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Pollinate
+                  </button>
+                )}
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-xs backdrop-blur-xs ${badgeClasses(
+                    currentBadge.tone,
+                  )}`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${dotColor(currentBadge.tone)}`} />
+                  {currentBadge.label}
+                </span>
+              </div>
             </div>
 
             {/* HERO ORCHID ARTWORK STAGE — Open, sunlit, unboxed, finger-tracking carousel */}
@@ -719,7 +773,7 @@ export function OrchidariumApp({
               onPointerMove={onStagePointerMove}
               onPointerUp={finishStageDrag}
               onPointerCancel={finishStageDrag}
-              className={`relative flex w-full flex-1 touch-pan-y flex-col items-center justify-center overflow-hidden py-2 select-none ${
+              className={`relative flex w-full flex-1 touch-pan-y flex-col items-center justify-center overflow-hidden rounded-3xl py-2 select-none ${
                 garden.orchids.length > 1
                   ? isDragging
                     ? "cursor-grabbing"
@@ -727,6 +781,30 @@ export function OrchidariumApp({
                   : ""
               }`}
             >
+              {/* Ambient Time-of-Day Conservatory Window Light Layer */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-1000"
+              >
+                <div
+                  className="absolute inset-0 transition-all duration-1000"
+                  style={{ background: ambientLighting.stageGlow }}
+                />
+                <div
+                  className="absolute -top-12 left-1/2 h-[140%] w-64 transition-all duration-1000"
+                  style={{
+                    opacity: ambientLighting.beamOpacity,
+                    transform: `translateX(-50%) rotate(${ambientLighting.beamAngleDeg}deg)`,
+                  }}
+                >
+                  <div
+                    className={`h-full w-full blur-2xl ${
+                      garden.reducedMotion ? "" : "ambient-sunbeam"
+                    }`}
+                    style={{ background: ambientLighting.beamGradient }}
+                  />
+                </div>
+              </div>
               {garden.orchids.length > 1 && (
                 <button
                   type="button"
@@ -994,11 +1072,21 @@ export function OrchidariumApp({
                 </button>
               </div>
 
-              {/* Compact Always-Visible Window Light Selector */}
+              {/* Compact Always-Visible Window Light Selector + Ambient Time-of-Day */}
               <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl bg-[#F8F6F1] px-2 py-1">
                 <span className="flex items-center gap-1.5 pl-1 text-[11px] font-medium text-[#52605A]">
-                  <Sun className="h-3.5 w-3.5 text-[#C88A2B]" />
-                  Light
+                  {ambientLighting.isEvening ? (
+                    <Moon
+                      className="h-3.5 w-3.5 shrink-0"
+                      style={{ color: ambientLighting.accentColor }}
+                    />
+                  ) : (
+                    <Sun
+                      className="h-3.5 w-3.5 shrink-0"
+                      style={{ color: ambientLighting.accentColor }}
+                    />
+                  )}
+                  <span className="truncate">{ambientLighting.label}</span>
                 </span>
                 <div className="flex gap-1">
                   {(["shade", "indirect", "bright"] as LightPosition[]).map((pos) => {
@@ -1080,6 +1168,19 @@ export function OrchidariumApp({
                 Your Conservatory ({garden.orchids.length}/{MAX_GARDEN_ORCHIDS})
               </span>
               <div className="flex items-center gap-2">
+                {bloomingOrchids.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSwitcherMenu(false);
+                      setShowPollinate(true);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#F8EDF4] px-3 py-1.5 text-xs font-semibold text-[#7D3A69] transition hover:bg-[#F2DFEC] active:scale-95"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Pollinate
+                  </button>
+                )}
                 {garden.orchids.length < MAX_GARDEN_ORCHIDS && (
                   <button
                     type="button"
@@ -1145,7 +1246,10 @@ export function OrchidariumApp({
                       <span className="mt-1 w-full truncate text-xs font-semibold text-[#1C2521]">
                         {plant.nickname}
                       </span>
-                      <span className="w-full truncate text-[10px] text-[#6B7872]">{sp.name}</span>
+                      <span className="w-full truncate text-[10px] text-[#6B7872]">
+                        {sp.name}
+                        {plant.isSeedling ? " · Seedling" : ""}
+                      </span>
                       <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#52605A]">
                         <span className={`h-1.5 w-1.5 rounded-full ${dotColor(badge.tone)}`} />
                         {badge.label}
@@ -1186,6 +1290,17 @@ export function OrchidariumApp({
           canUseApi={hasHubApiBackend()}
           onClose={() => setShowDiagnosis(false)}
           onRetire={handleRetire}
+        />
+      )}
+
+      {showPollinate && bloomingOrchids.length >= 2 && (
+        <CrossPollinateModal
+          bloomingOrchids={bloomingOrchids}
+          totalOrchidCount={garden.orchids.length}
+          discoveredVariants={garden.discoveredVariants}
+          nowMs={nowMs}
+          onPollinate={handlePollinate}
+          onClose={() => setShowPollinate(false)}
         />
       )}
     </div>
