@@ -15,12 +15,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "App",
-  description: "Built with App Weaver.",
+  title: "Orchidarium — Calm Orchid-Growing Simulator",
+  description:
+    "Tend multiple orchids across their bloom lifecycle, unlock new species, and discover every surprise bloom color.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#4F46E5",
+  themeColor: "#2F5D50",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
