@@ -7,7 +7,6 @@ import {
   HeartHandshake,
   RotateCcw,
   Sparkles,
-  Stethoscope,
   Sun,
   X,
 } from "lucide-react";
@@ -23,9 +22,11 @@ import { OrchidIllustration } from "./orchid-illustration";
 
 export function AwaySummaryModal({
   summary,
+  orchids = [],
   onClose,
 }: {
   summary: AwaySummary;
+  orchids?: OrchidPlant[];
   onClose: () => void;
 }) {
   return (
@@ -56,22 +57,47 @@ export function AwaySummaryModal({
         </div>
 
         <ul className="mt-4 max-h-64 space-y-2.5 overflow-y-auto pr-1">
-          {summary.changes.map((item) => (
-            <li
-              key={item.plantId}
-              className="rounded-2xl border border-[#E6E2D8] bg-white px-3.5 py-2.5"
-            >
-              <p className="text-sm font-semibold text-[#1C2521]">
-                {item.nickname}{" "}
-                <span className="font-normal text-[#52605A]">({item.speciesName})</span>
-              </p>
-              <ul className="mt-1 space-y-0.5 text-xs text-[#3C4A44]">
-                {item.highlights.map((line, i) => (
-                  <li key={i}>{line}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
+          {summary.changes.map((item) => {
+            const plant = orchids.find((o) => o.id === item.plantId);
+            const species = plant ? getSpecies(plant.speciesId) : null;
+            const color =
+              plant && plant.stage === "bloom"
+                ? getBloomColor(plant.speciesId, plant.revealedColorId)
+                : null;
+            return (
+              <li
+                key={item.plantId}
+                className="flex items-center gap-3 rounded-2xl border border-[#E6E2D8] bg-white px-3 py-2.5"
+              >
+                {plant && species && (
+                  <div className="shrink-0 rounded-xl bg-[#F8F6F1] p-1">
+                    <OrchidIllustration
+                      silhouette={species.silhouette}
+                      stage={plant.stage}
+                      stageProgress={plant.stageProgress}
+                      health={plant.health}
+                      lightPosition={plant.lightPosition}
+                      issues={getPlantIssues(plant)}
+                      revealedColor={color}
+                      reducedMotion
+                      size="xs"
+                    />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-[#1C2521]">
+                    {item.nickname}{" "}
+                    <span className="font-normal text-[#52605A]">({item.speciesName})</span>
+                  </p>
+                  <ul className="mt-1 space-y-0.5 text-xs text-[#3C4A44]">
+                    {item.highlights.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              </li>
+            );
+          })}
         </ul>
 
         <button
@@ -123,7 +149,7 @@ export function BloomDiscoveryModal({
             issues={[]}
             revealedColor={color}
             reducedMotion={reducedMotion}
-            size="md"
+            size="lg"
           />
         </div>
 
@@ -199,6 +225,8 @@ export function DiagnosisModal({
   const species = getSpecies(plant.speciesId);
   const items = diagnoseOrchid(plant);
   const issues = getPlantIssues(plant);
+  const revealedColor =
+    plant.stage === "bloom" ? getBloomColor(plant.speciesId, plant.revealedColorId) : null;
 
   const [aiLoading, setAiLoading] = useState(false);
   const [aiNote, setAiNote] = useState<string | null>(null);
@@ -250,10 +278,20 @@ export function DiagnosisModal({
     >
       <div className="animate-notice-in max-h-[88vh] w-full max-w-md overflow-y-auto rounded-3xl border border-[#E6E2D8] bg-[#FCFBF8] p-5 shadow-xl">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EAF2EE] text-[#2F5D50]">
-              <Stethoscope className="h-5 w-5" />
-            </span>
+          <div className="flex items-center gap-2.5">
+            <div className="rounded-xl bg-[#F0EDE5] p-1">
+              <OrchidIllustration
+                silhouette={species.silhouette}
+                stage={plant.stage}
+                stageProgress={plant.stageProgress}
+                health={plant.health}
+                lightPosition={plant.lightPosition}
+                issues={issues}
+                revealedColor={revealedColor}
+                reducedMotion
+                size="xs"
+              />
+            </div>
             <div>
               <h2 id="diagnosis-title" className="text-base font-semibold text-[#1C2521]">
                 {plant.nickname} Check-Up

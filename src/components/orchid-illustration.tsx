@@ -18,7 +18,8 @@ interface OrchidIllustrationProps {
   revealedColor: BloomColorVariant | null;
   activeEffect?: CareActionType | null;
   reducedMotion?: boolean;
-  size?: "md" | "lg" | "sm";
+  locked?: boolean;
+  size?: "xs" | "sm" | "md" | "lg" | "hero";
 }
 
 function FlowerHead({
@@ -42,11 +43,9 @@ function FlowerHead({
   const opacity = wilting ? 0.8 : 1;
 
   if (silhouette === "paphiopedilum") {
-    // Iconic Lady's Slipper pouch blossom
     return (
       <g transform={`translate(${x}, ${y}) rotate(${tilt}) scale(${scale})`} opacity={opacity}>
-        {/* Dorsal sepal */}
-        <ellipse cx="0" cy="-16" rx="13" ry="15" fill={color.petal} stroke={color.accent} strokeWidth="1.2" />
+        <ellipse cx="0" cy="-16" rx="13.5" ry="15.5" fill={color.petal} stroke={color.accent} strokeWidth="1.1" />
         {color.pattern === "striped" && (
           <g stroke={color.accent} strokeWidth="1.3" opacity="0.7">
             <path d="M-5 -28 L-4 -5" />
@@ -54,12 +53,10 @@ function FlowerHead({
             <path d="M5 -28 L4 -5" />
           </g>
         )}
-        {/* Lateral petals */}
-        <ellipse cx="-16" cy="-4" rx="14" ry="5" transform="rotate(-18 -16 -4)" fill={color.accent} />
-        <ellipse cx="16" cy="-4" rx="14" ry="5" transform="rotate(18 16 -4)" fill={color.accent} />
-        {/* Slipper pouch */}
+        <ellipse cx="-16" cy="-4" rx="14.5" ry="5.2" transform="rotate(-18 -16 -4)" fill={color.accent} />
+        <ellipse cx="16" cy="-4" rx="14.5" ry="5.2" transform="rotate(18 16 -4)" fill={color.accent} />
         <path
-          d="M-9 -2 C-12 12, -7 22, 0 23 C7 22, 12 12, 9 -2 C5 2, -5 2, -9 -2 Z"
+          d="M-9.5 -2 C-12.5 12, -7.5 22.5, 0 23.5 C7.5 22.5, 12.5 12, 9.5 -2 C5 2, -5 2, -9.5 -2 Z"
           fill={color.lip}
           stroke={color.accent}
           strokeWidth="1.1"
@@ -70,42 +67,38 @@ function FlowerHead({
   }
 
   if (silhouette === "cattleya") {
-    // Large dramatic ruffled lip blossom
     return (
-      <g transform={`translate(${x}, ${y}) rotate(${tilt}) scale(${scale * 1.08})`} opacity={opacity}>
-        <ellipse cx="0" cy="-16" rx="7" ry="16" fill={color.petal} />
+      <g transform={`translate(${x}, ${y}) rotate(${tilt}) scale(${scale * 1.1})`} opacity={opacity}>
+        <ellipse cx="0" cy="-16.5" rx="7.2" ry="16.5" fill={color.petal} />
         <ellipse cx="-13" cy="9" rx="6.5" ry="14" transform="rotate(42 -13 9)" fill={color.petal} />
         <ellipse cx="13" cy="9" rx="6.5" ry="14" transform="rotate(-42 13 9)" fill={color.petal} />
-        <ellipse cx="-16" cy="-6" rx="15" ry="9" transform="rotate(-14 -16 -6)" fill={color.petal} stroke={color.accent} strokeWidth="0.9" />
-        <ellipse cx="16" cy="-6" rx="15" ry="9" transform="rotate(14 16 -6)" fill={color.petal} stroke={color.accent} strokeWidth="0.9" />
-        {/* Ruffled trumpet lip */}
+        <ellipse cx="-16.5" cy="-6" rx="15.5" ry="9.5" transform="rotate(-14 -16.5 -6)" fill={color.petal} stroke={color.accent} strokeWidth="0.9" />
+        <ellipse cx="16.5" cy="-6" rx="15.5" ry="9.5" transform="rotate(14 16.5 -6)" fill={color.petal} stroke={color.accent} strokeWidth="0.9" />
         <path
-          d="M-9 0 C-14 8, -11 18, 0 20 C11 18, 14 8, 9 0 C5 -4, -5 -4, -9 0 Z"
+          d="M-9.5 0 C-14.5 8, -11.5 18.5, 0 20.5 C11.5 18.5, 14.5 8, 9.5 0 C5 -4, -5 -4, -9.5 0 Z"
           fill={color.accent}
         />
-        <ellipse cx="0" cy="6" rx="6.5" ry="7.5" fill={color.lip} />
-        <circle cx="0" cy="2" r="2.5" fill="#FFF7D6" />
+        <ellipse cx="0" cy="6" rx="6.8" ry="7.8" fill={color.lip} />
+        <circle cx="0" cy="2" r="2.6" fill="#FFF7D6" />
       </g>
     );
   }
 
   if (silhouette === "oncidium") {
-    // Dancing Lady skirted blossom
     return (
-      <g transform={`translate(${x}, ${y}) rotate(${tilt}) scale(${scale * 0.85})`} opacity={opacity}>
-        <ellipse cx="0" cy="-11" rx="4.5" ry="9" fill={color.accent} />
-        <ellipse cx="-9" cy="-5" rx="8" ry="4" transform="rotate(-25 -9 -5)" fill={color.accent} />
-        <ellipse cx="9" cy="-5" rx="8" ry="4" transform="rotate(25 9 -5)" fill={color.accent} />
-        {/* Broad dancing skirt */}
+      <g transform={`translate(${x}, ${y}) rotate(${tilt}) scale(${scale * 0.88})`} opacity={opacity}>
+        <ellipse cx="0" cy="-11" rx="4.6" ry="9.2" fill={color.accent} />
+        <ellipse cx="-9" cy="-5" rx="8.2" ry="4.2" transform="rotate(-25 -9 -5)" fill={color.accent} />
+        <ellipse cx="9" cy="-5" rx="8.2" ry="4.2" transform="rotate(25 9 -5)" fill={color.accent} />
         <path
-          d="M-6 0 C-15 6, -15 17, -4 19 C-1 19, 0 15, 0 15 C0 15, 1 19, 4 19 C15 17, 15 6, 6 0 Z"
+          d="M-6 0 C-15.5 6, -15.5 17.5, -4 19.5 C-1 19.5, 0 15.5, 0 15.5 C0 15.5, 1 19.5, 4 19.5 C15.5 17.5, 15.5 6, 6 0 Z"
           fill={color.petal}
           stroke={color.accent}
           strokeWidth="0.8"
         />
-        <circle cx="0" cy="1" r="4" fill={color.lip} />
+        <circle cx="0" cy="1" r="4.2" fill={color.lip} />
         {color.pattern === "speckled" && (
-          <g fill={color.lip} opacity="0.7">
+          <g fill={color.lip} opacity="0.72">
             <circle cx="-5" cy="9" r="1.4" />
             <circle cx="5" cy="9" r="1.4" />
             <circle cx="0" cy="12" r="1.3" />
@@ -116,45 +109,42 @@ function FlowerHead({
   }
 
   if (silhouette === "miltonia") {
-    // Flat velvety pansy blossom
     return (
-      <g transform={`translate(${x}, ${y}) rotate(${tilt}) scale(${scale * 1.02})`} opacity={opacity}>
-        <circle cx="0" cy="-12" r="10.5" fill={color.petal} />
-        <circle cx="-12" cy="-3" r="10.5" fill={color.petal} />
-        <circle cx="12" cy="-3" r="10.5" fill={color.petal} />
+      <g transform={`translate(${x}, ${y}) rotate(${tilt}) scale(${scale * 1.04})`} opacity={opacity}>
+        <circle cx="0" cy="-12" r="10.8" fill={color.petal} />
+        <circle cx="-12.2" cy="-3" r="10.8" fill={color.petal} />
+        <circle cx="12.2" cy="-3" r="10.8" fill={color.petal} />
         <path
-          d="M-14 3 C-16 17, -6 22, 0 20 C6 22, 16 17, 14 3 C8 0, -8 0, -14 3 Z"
+          d="M-14.5 3 C-16.5 17.5, -6 22.5, 0 20.5 C6 22.5, 16.5 17.5, 14.5 3 C8 0, -8 0, -14.5 3 Z"
           fill={color.petal}
           stroke={color.accent}
           strokeWidth="0.9"
         />
-        {/* Waterfall mask */}
-        <path d="M-7 2 Q0 14 7 2 Q0 6 -7 2 Z" fill={color.accent} />
-        <circle cx="0" cy="2" r="4" fill={color.lip} />
+        <path d="M-7.5 2 Q0 14.5 7.5 2 Q0 6 -7.5 2 Z" fill={color.accent} />
+        <circle cx="0" cy="2" r="4.2" fill={color.lip} />
       </g>
     );
   }
 
   if (silhouette === "vanda" || silhouette === "dendrobium" || silhouette === "cymbidium") {
-    // Star-shaped 5-petal orchid with distinct lip
     return (
       <g transform={`translate(${x}, ${y}) rotate(${tilt}) scale(${scale})`} opacity={opacity}>
-        <ellipse cx="0" cy="-14" rx="7.5" ry="13.5" fill={color.petal} stroke={color.accent} strokeWidth="0.8" />
-        <ellipse cx="-13" cy="-4" rx="13" ry="7.5" transform="rotate(-18 -13 -4)" fill={color.petal} stroke={color.accent} strokeWidth="0.8" />
-        <ellipse cx="13" cy="-4" rx="13" ry="7.5" transform="rotate(18 13 -4)" fill={color.petal} stroke={color.accent} strokeWidth="0.8" />
-        <ellipse cx="-9" cy="10" rx="7" ry="12" transform="rotate(32 -9 10)" fill={color.petal} stroke={color.accent} strokeWidth="0.8" />
-        <ellipse cx="9" cy="10" rx="7" ry="12" transform="rotate(-32 9 10)" fill={color.petal} stroke={color.accent} strokeWidth="0.8" />
+        <ellipse cx="0" cy="-14.5" rx="7.6" ry="14" fill={color.petal} stroke={color.accent} strokeWidth="0.8" />
+        <ellipse cx="-13.5" cy="-4" rx="13.5" ry="7.6" transform="rotate(-18 -13.5 -4)" fill={color.petal} stroke={color.accent} strokeWidth="0.8" />
+        <ellipse cx="13.5" cy="-4" rx="13.5" ry="7.6" transform="rotate(18 13.5 -4)" fill={color.petal} stroke={color.accent} strokeWidth="0.8" />
+        <ellipse cx="-9.2" cy="10.2" rx="7.2" ry="12.2" transform="rotate(32 -9.2 10.2)" fill={color.petal} stroke={color.accent} strokeWidth="0.8" />
+        <ellipse cx="9.2" cy="10.2" rx="7.2" ry="12.2" transform="rotate(-32 9.2 10.2)" fill={color.petal} stroke={color.accent} strokeWidth="0.8" />
         {color.pattern === "speckled" && (
-          <g fill={color.accent} opacity="0.7">
-            <circle cx="0" cy="-14" r="1.5" />
-            <circle cx="-11" cy="-4" r="1.5" />
-            <circle cx="11" cy="-4" r="1.5" />
-            <circle cx="-7" cy="9" r="1.4" />
-            <circle cx="7" cy="9" r="1.4" />
+          <g fill={color.accent} opacity="0.72">
+            <circle cx="0" cy="-14" r="1.6" />
+            <circle cx="-11" cy="-4" r="1.6" />
+            <circle cx="11" cy="-4" r="1.6" />
+            <circle cx="-7" cy="9" r="1.5" />
+            <circle cx="7" cy="9" r="1.5" />
           </g>
         )}
-        <path d="M-5 1 C-7 10, -3 15, 0 16 C3 15, 7 10, 5 1 Z" fill={color.lip} />
-        <circle cx="0" cy="0" r="3" fill="#FFF9E2" />
+        <path d="M-5.2 1 C-7.2 10, -3.2 15.5, 0 16.5 C3.2 15.5, 7.2 10, 5.2 1 Z" fill={color.lip} />
+        <circle cx="0" cy="0" r="3.1" fill="#FFF9E2" />
       </g>
     );
   }
@@ -162,13 +152,11 @@ function FlowerHead({
   // Default: Phalaenopsis moth orchid blossom
   return (
     <g transform={`translate(${x}, ${y}) rotate(${tilt}) scale(${scale})`} opacity={opacity}>
-      {/* Sepals */}
-      <ellipse cx="0" cy="-13" rx="8" ry="12.5" fill={color.petal} stroke={color.accent} strokeWidth="0.7" />
-      <ellipse cx="-9" cy="9" rx="7.5" ry="11.5" transform="rotate(35 -9 9)" fill={color.petal} stroke={color.accent} strokeWidth="0.7" />
-      <ellipse cx="9" cy="9" rx="7.5" ry="11.5" transform="rotate(-35 9 9)" fill={color.petal} stroke={color.accent} strokeWidth="0.7" />
-      {/* Broad moth wing petals */}
-      <ellipse cx="-14" cy="-3" rx="13.5" ry="10" transform="rotate(-12 -14 -3)" fill={color.petal} stroke={color.accent} strokeWidth="0.8" />
-      <ellipse cx="14" cy="-3" rx="13.5" ry="10" transform="rotate(12 14 -3)" fill={color.petal} stroke={color.accent} strokeWidth="0.8" />
+      <ellipse cx="0" cy="-13.5" rx="8.2" ry="13" fill={color.petal} stroke={color.accent} strokeWidth="0.75" />
+      <ellipse cx="-9.2" cy="9.2" rx="7.6" ry="11.8" transform="rotate(35 -9.2 9.2)" fill={color.petal} stroke={color.accent} strokeWidth="0.75" />
+      <ellipse cx="9.2" cy="9.2" rx="7.6" ry="11.8" transform="rotate(-35 9.2 9.2)" fill={color.petal} stroke={color.accent} strokeWidth="0.75" />
+      <ellipse cx="-14.5" cy="-3" rx="14" ry="10.4" transform="rotate(-12 -14.5 -3)" fill={color.petal} stroke={color.accent} strokeWidth="0.85" />
+      <ellipse cx="14.5" cy="-3" rx="14" ry="10.4" transform="rotate(12 14.5 -3)" fill={color.petal} stroke={color.accent} strokeWidth="0.85" />
       {color.pattern === "speckled" && (
         <g fill={color.accent} opacity="0.78">
           <circle cx="-13" cy="-5" r="2.2" />
@@ -185,10 +173,45 @@ function FlowerHead({
           <path d="M0 -4 L0 -22" />
         </g>
       )}
-      {/* Labellum (lip) */}
-      <path d="M-5.5 0 C-7 7, -3 12, 0 13 C3 12, 7 7, 5.5 0 C3 -3, -3 -3, -5.5 0 Z" fill={color.lip} />
-      <circle cx="0" cy="0" r="2.6" fill="#FFF8DC" />
+      <path d="M-5.8 0 C-7.2 7.5, -3 12.5, 0 13.5 C3 12.5, 7.2 7.5, 5.8 0 C3 -3, -3 -3, -5.8 0 Z" fill={color.lip} />
+      <circle cx="0" cy="0" r="2.7" fill="#FFF8DC" />
     </g>
+  );
+}
+
+/** Miniature orchid blossom icon for Catalog & Collection color chips */
+export function OrchidBloomIcon({
+  silhouette,
+  color,
+  undiscovered = false,
+  className = "h-6 w-6",
+}: {
+  silhouette: OrchidSilhouette;
+  color: BloomColorVariant;
+  undiscovered?: boolean;
+  className?: string;
+}) {
+  const displayColor: BloomColorVariant = undiscovered
+    ? {
+        id: "mystery",
+        name: "Undiscovered",
+        petal: "#E8E3D8",
+        accent: "#C5BEB0",
+        lip: "#D5CFC2",
+        pattern: "solid",
+      }
+    : color;
+
+  return (
+    <svg
+      viewBox="-32 -32 64 64"
+      className={`shrink-0 overflow-visible ${className}`}
+      aria-hidden="true"
+    >
+      <g opacity={undiscovered ? 0.65 : 1}>
+        <FlowerHead silhouette={silhouette} color={displayColor} x={0} y={2} scale={0.95} />
+      </g>
+    </svg>
   );
 }
 
@@ -202,100 +225,140 @@ export function OrchidIllustration({
   revealedColor,
   activeEffect,
   reducedMotion = false,
-  size = "lg",
+  locked = false,
+  size = "hero",
 }: OrchidIllustrationProps) {
-  const isThirsty = issues.includes("thirsty");
-  const isOverwatered = issues.includes("overwatered");
-  const isSunstressed = issues.includes("too_bright");
-  const isWilting = issues.includes("wilting") || health < 42;
+  const isThirsty = !locked && issues.includes("thirsty");
+  const isOverwatered = !locked && issues.includes("overwatered");
+  const isSunstressed = !locked && issues.includes("too_bright");
+  const isWilting = !locked && (issues.includes("wilting") || health < 42);
 
-  const leafBase = isSunstressed
-    ? "#6B8E4E"
-    : isOverwatered
-      ? "#4A755E"
-      : isThirsty
-        ? "#557A63"
-        : "#3B6E57";
-  const leafHighlight = isSunstressed ? "#B8A95E" : "#5B9477";
+  const leafBase = locked
+    ? "#C7C2B6"
+    : isSunstressed
+      ? "#6B8E4E"
+      : isOverwatered
+        ? "#4A755E"
+        : isThirsty
+          ? "#557A63"
+          : "#356850";
+  const leafHighlight = locked ? "#D8D3C7" : isSunstressed ? "#B8A95E" : "#558F71";
+  const leafVein = locked ? "#BDB8AC" : "#78AE91";
+  const stemColor = locked ? "#BEB9AD" : "#3E7052";
   const droopAngle = isWilting ? 10 : isThirsty ? 6 : 0;
 
   const spikeHeightFactor =
     stage === "spike"
-      ? 0.45 + (stageProgress / 100) * 0.55
+      ? 0.48 + (stageProgress / 100) * 0.52
       : stage === "bud" || stage === "bloom"
         ? 1
         : 0;
 
   const showSpike = stage === "spike" || stage === "bud" || stage === "bloom";
   const showBuds = stage === "bud";
-  const showBlooms = stage === "bloom" && revealedColor !== null;
+  const lockedBloomColor: BloomColorVariant = {
+    id: "locked",
+    name: "Locked",
+    petal: "#DDD8CC",
+    accent: "#C3BDB0",
+    lip: "#CFC9BC",
+    pattern: "solid",
+  };
+  const effectiveBloomColor = locked ? lockedBloomColor : revealedColor;
+  const showBlooms = stage === "bloom" && effectiveBloomColor !== null;
 
   const dimensions =
-    size === "sm" ? "h-24 w-24" : size === "md" ? "h-44 w-44" : "h-64 w-64 sm:h-72 sm:w-72";
+    size === "xs"
+      ? "h-10 w-10"
+      : size === "sm"
+        ? "h-24 w-24"
+        : size === "md"
+          ? "h-44 w-44"
+          : size === "lg"
+            ? "h-64 w-64 sm:h-72 sm:w-72"
+            : "h-[330px] w-[330px] sm:h-[400px] sm:w-[400px]";
 
-  const swayClass = reducedMotion ? "" : "orchid-sway";
-  const bloomPopClass = reducedMotion ? "" : "orchid-bloom-in";
+  const swayClass = reducedMotion || locked || size === "xs" ? "" : "orchid-sway";
+  const bloomPopClass = reducedMotion || locked || size === "xs" ? "" : "orchid-bloom-in";
 
-  // Flower positions along the arching spike
   const bloomNodes =
     silhouette === "oncidium"
       ? [
-          { x: 138, y: 74, scale: 0.85, rot: -8 },
-          { x: 158, y: 92, scale: 0.8, rot: 12 },
-          { x: 126, y: 98, scale: 0.78, rot: -15 },
-          { x: 164, y: 118, scale: 0.74, rot: 18 },
-          { x: 144, y: 114, scale: 0.78, rot: 6 },
+          { x: 138, y: 68, scale: 0.9, rot: -8 },
+          { x: 162, y: 88, scale: 0.85, rot: 12 },
+          { x: 124, y: 94, scale: 0.82, rot: -15 },
+          { x: 168, y: 116, scale: 0.78, rot: 18 },
+          { x: 146, y: 110, scale: 0.82, rot: 6 },
         ]
       : silhouette === "paphiopedilum"
-        ? [{ x: 116, y: 84, scale: 1.28, rot: -4 }]
+        ? [{ x: 115, y: 78, scale: 1.36, rot: -4 }]
         : [
-            { x: 144, y: 78, scale: 1.05, rot: -6 },
-            { x: 164, y: 102, scale: 0.96, rot: 10 },
-            { x: 130, y: 108, scale: 0.92, rot: -12 },
+            { x: 144, y: 72, scale: 1.12, rot: -6 },
+            { x: 167, y: 98, scale: 1.02, rot: 10 },
+            { x: 129, y: 104, scale: 0.96, rot: -12 },
           ];
+
+  const isMini = size === "xs";
 
   return (
     <div className={`relative flex items-center justify-center select-none ${dimensions}`}>
       <svg
-        viewBox="0 0 220 240"
+        viewBox="0 0 220 245"
         className="h-full w-full overflow-visible"
         role="img"
-        aria-label={`${silhouette} orchid in ${stage} stage`}
+        aria-label={`${locked ? "Locked " : ""}${silhouette} orchid in ${stage} stage`}
       >
         <defs>
-          <radialGradient id="sunGlow" cx="50%" cy="20%" r="65%">
+          <radialGradient id={`sunGlow-${size}`} cx="50%" cy="22%" r="68%">
             <stop
               offset="0%"
-              stopColor={lightPosition === "bright" ? "#FDE68A" : lightPosition === "indirect" ? "#FEF3C7" : "#D1E3DD"}
-              stopOpacity={lightPosition === "bright" ? "0.65" : lightPosition === "indirect" ? "0.45" : "0.28"}
+              stopColor={
+                locked
+                  ? "#EAE6DD"
+                  : lightPosition === "bright"
+                    ? "#FDE68A"
+                    : lightPosition === "indirect"
+                      ? "#FEF3C7"
+                      : "#CFE3DB"
+              }
+              stopOpacity={
+                locked ? "0.3" : lightPosition === "bright" ? "0.68" : lightPosition === "indirect" ? "0.48" : "0.32"
+              }
             />
             <stop offset="100%" stopColor="#F8F6F1" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id="potGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#C98160" />
-            <stop offset="48%" stopColor="#B86B4B" />
-            <stop offset="100%" stopColor="#945136" />
+          <linearGradient id={`potGrad-${locked ? "l" : "u"}`} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor={locked ? "#D4CFC4" : "#CF8665"} />
+            <stop offset="46%" stopColor={locked ? "#C4BFB4" : "#B86B4B"} />
+            <stop offset="100%" stopColor={locked ? "#B2ADA2" : "#8F4D32"} />
           </linearGradient>
-          <linearGradient id="potRim" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#D79272" />
-            <stop offset="100%" stopColor="#A65E40" />
+          <linearGradient id={`potRim-${locked ? "l" : "u"}`} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor={locked ? "#DDD8CD" : "#DD997A"} />
+            <stop offset="100%" stopColor={locked ? "#BCB7AC" : "#A25B3D"} />
           </linearGradient>
         </defs>
 
-        {/* Ambient window light halo */}
-        <circle cx="110" cy="105" r="95" fill="url(#sunGlow)" />
+        {/* Ambient conservatory light halo */}
+        {!isMini && <circle cx="110" cy="106" r="102" fill={`url(#sunGlow-${size})`} />}
 
         {/* Subtle sun rays when bright light */}
-        {lightPosition === "bright" && (
-          <g stroke="#EAB308" strokeWidth="1.5" strokeLinecap="round" opacity="0.32">
-            <line x1="40" y1="22" x2="62" y2="52" />
-            <line x1="72" y1="14" x2="86" y2="48" />
-            <line x1="108" y1="10" x2="112" y2="44" />
+        {!isMini && !locked && lightPosition === "bright" && (
+          <g stroke="#EAB308" strokeWidth="1.5" strokeLinecap="round" opacity="0.3">
+            <line x1="36" y1="18" x2="58" y2="48" />
+            <line x1="70" y1="10" x2="84" y2="44" />
+            <line x1="108" y1="6" x2="112" y2="40" />
           </g>
         )}
 
-        {/* Ground shadow */}
-        <ellipse cx="110" cy="222" rx="52" ry="9" fill="#1C2521" opacity="0.09" />
+        {/* Ground shadow & ceramic saucer */}
+        <ellipse cx="110" cy="227" rx="56" ry="9.5" fill="#1C2521" opacity={isMini ? 0.06 : 0.1} />
+        {!isMini && (
+          <path
+            d="M74 220 C76 226, 144 226, 146 220 L142 217 L78 217 Z"
+            fill={locked ? "#C7C2B6" : "#9F5A3E"}
+            opacity="0.85"
+          />
+        )}
 
         {/* Animated plant group */}
         <g className={swayClass} style={{ transformOrigin: "110px 180px" }}>
@@ -304,74 +367,76 @@ export function OrchidIllustration({
             <g>
               {silhouette === "paphiopedilum" ? (
                 <path
-                  d={`M110 166 Q108 ${166 - 44 * spikeHeightFactor} 116 ${166 - 82 * spikeHeightFactor}`}
+                  d={`M110 166 Q108 ${166 - 46 * spikeHeightFactor} 115 ${166 - 88 * spikeHeightFactor}`}
                   fill="none"
-                  stroke="#3E6B4F"
-                  strokeWidth="4"
+                  stroke={stemColor}
+                  strokeWidth="4.2"
                   strokeLinecap="round"
                 />
               ) : (
                 <path
-                  d={`M110 166 C106 ${166 - 45 * spikeHeightFactor}, 120 ${166 - 102 * spikeHeightFactor}, ${110 + 54 * spikeHeightFactor} ${166 - 88 * spikeHeightFactor}`}
+                  d={`M110 166 C105 ${166 - 46 * spikeHeightFactor}, 119 ${166 - 106 * spikeHeightFactor}, ${110 + 57 * spikeHeightFactor} ${166 - 92 * spikeHeightFactor}`}
                   fill="none"
-                  stroke="#427355"
-                  strokeWidth="3.6"
+                  stroke={stemColor}
+                  strokeWidth="3.8"
                   strokeLinecap="round"
                 />
               )}
 
-              {/* Support stake */}
-              <line
-                x1="102"
-                y1="170"
-                x2="108"
-                y2={168 - 76 * spikeHeightFactor}
-                stroke="#8A7659"
-                strokeWidth="2"
-                strokeLinecap="round"
-                opacity="0.65"
-              />
+              {/* Support stake & clip */}
+              {!isMini && (
+                <line
+                  x1="101"
+                  y1="170"
+                  x2="108"
+                  y2={168 - 80 * spikeHeightFactor}
+                  stroke={locked ? "#C7C2B6" : "#8A7659"}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  opacity="0.6"
+                />
+              )}
 
               {/* Growing spike tip */}
               {stage === "spike" && (
                 <circle
-                  cx={silhouette === "paphiopedilum" ? 116 : 110 + 54 * spikeHeightFactor}
-                  cy={silhouette === "paphiopedilum" ? 166 - 82 * spikeHeightFactor : 166 - 88 * spikeHeightFactor}
-                  r="4.5"
-                  fill="#6AA378"
+                  cx={silhouette === "paphiopedilum" ? 115 : 110 + 57 * spikeHeightFactor}
+                  cy={silhouette === "paphiopedilum" ? 166 - 88 * spikeHeightFactor : 166 - 92 * spikeHeightFactor}
+                  r="4.8"
+                  fill={locked ? "#C7C2B6" : "#6AA378"}
                 />
               )}
 
-              {/* Unopened green buds (never reveal hidden color!) */}
+              {/* Unopened green buds (never spoil hidden color!) */}
               {showBuds &&
                 bloomNodes.map((node, i) => (
                   <g key={i} transform={`translate(${node.x}, ${node.y}) rotate(${node.rot})`}>
                     <ellipse
                       cx="0"
                       cy="0"
-                      rx={6.5 * node.scale}
-                      ry={9.5 * node.scale}
-                      fill="#7DB383"
-                      stroke="#477A57"
+                      rx={6.8 * node.scale}
+                      ry={10 * node.scale}
+                      fill={locked ? "#D5D0C4" : "#7DB383"}
+                      stroke={locked ? "#BEB9AD" : "#477A57"}
                       strokeWidth="1.2"
                     />
                     <path
                       d="M-3 -4 Q0 -1 3 -4"
                       fill="none"
-                      stroke="#477A57"
+                      stroke={locked ? "#B2ADA2" : "#477A57"}
                       strokeWidth="1"
                       opacity="0.7"
                     />
                   </g>
                 ))}
 
-              {/* Blooms (strictly uses revealedColor) */}
+              {/* Blooms */}
               {showBlooms &&
                 bloomNodes.map((node, i) => (
                   <g key={i} className={bloomPopClass}>
                     <FlowerHead
                       silhouette={silhouette}
-                      color={revealedColor}
+                      color={effectiveBloomColor}
                       x={node.x}
                       y={node.y}
                       scale={node.scale}
@@ -386,72 +451,105 @@ export function OrchidIllustration({
           {/* Foliage per silhouette */}
           {silhouette === "dendrobium" ? (
             <g>
-              {/* Upright canes */}
-              <path d="M98 172 L94 112" stroke="#4D7D5C" strokeWidth="7" strokeLinecap="round" />
-              <path d="M114 172 L117 104" stroke="#3F6E51" strokeWidth="7.5" strokeLinecap="round" />
-              <path d="M94 134 C76 124, 68 134, 62 146" stroke={leafBase} strokeWidth="7" strokeLinecap="round" fill="none" />
-              <path d="M116 126 C134 118, 144 128, 150 140" stroke={leafBase} strokeWidth="7" strokeLinecap="round" fill="none" />
-              <path d="M96 150 C78 148, 66 158, 60 168" stroke={leafHighlight} strokeWidth="6" strokeLinecap="round" fill="none" />
+              <path d="M98 172 L93 108" stroke={leafHighlight} strokeWidth="7.5" strokeLinecap="round" />
+              <path d="M114 172 L117 100" stroke={leafBase} strokeWidth="8" strokeLinecap="round" />
+              <path d="M94 134 C74 123, 66 134, 60 146" stroke={leafBase} strokeWidth="7.5" strokeLinecap="round" fill="none" />
+              <path d="M116 125 C136 116, 146 127, 152 140" stroke={leafBase} strokeWidth="7.5" strokeLinecap="round" fill="none" />
+              <path d="M96 150 C77 148, 64 158, 58 169" stroke={leafHighlight} strokeWidth="6.5" strokeLinecap="round" fill="none" />
             </g>
           ) : silhouette === "cymbidium" ? (
             <g>
-              {/* Fountain grassy leaves */}
-              <path d={`M108 172 Q74 124 46 ${152 + droopAngle}`} fill="none" stroke={leafBase} strokeWidth="7.5" strokeLinecap="round" />
-              <path d={`M110 172 Q86 112 62 ${128 + droopAngle}`} fill="none" stroke={leafHighlight} strokeWidth="6.5" strokeLinecap="round" />
-              <path d={`M112 172 Q138 114 166 ${138 + droopAngle}`} fill="none" stroke={leafBase} strokeWidth="7.5" strokeLinecap="round" />
-              <path d={`M114 172 Q148 134 174 ${162 + droopAngle}`} fill="none" stroke={leafHighlight} strokeWidth="6.5" strokeLinecap="round" />
+              <path d={`M108 172 Q72 122 42 ${152 + droopAngle}`} fill="none" stroke={leafBase} strokeWidth="8" strokeLinecap="round" />
+              <path d={`M110 172 Q84 108 58 ${126 + droopAngle}`} fill="none" stroke={leafHighlight} strokeWidth="7" strokeLinecap="round" />
+              <path d={`M112 172 Q140 110 170 ${136 + droopAngle}`} fill="none" stroke={leafBase} strokeWidth="8" strokeLinecap="round" />
+              <path d={`M114 172 Q150 132 178 ${162 + droopAngle}`} fill="none" stroke={leafHighlight} strokeWidth="7" strokeLinecap="round" />
             </g>
           ) : (
             <g>
-              {/* Classic broad basal orchid leaves */}
               <path
-                d={`M108 172 C84 166, 56 154, 48 ${168 + droopAngle} C54 ${180 + droopAngle}, 86 180, 108 174 Z`}
+                d={`M108 172 C82 165, 53 153, 45 ${168 + droopAngle} C52 ${181 + droopAngle}, 85 181, 108 174 Z`}
                 fill={leafBase}
               />
               <path
-                d={`M112 172 C136 164, 164 152, 172 ${166 + droopAngle} C166 ${178 + droopAngle}, 134 180, 112 174 Z`}
+                d={`M112 172 C138 163, 167 151, 175 ${166 + droopAngle} C168 ${179 + droopAngle}, 135 181, 112 174 Z`}
                 fill={leafBase}
               />
               <path
-                d={`M108 171 C86 152, 64 134, 58 ${146 + droopAngle} C64 ${160 + droopAngle}, 90 168, 108 172 Z`}
+                d={`M108 171 C84 150, 62 132, 55 ${145 + droopAngle} C62 ${160 + droopAngle}, 89 168, 108 172 Z`}
                 fill={leafHighlight}
               />
               <path
-                d={`M112 171 C132 152, 152 136, 160 ${148 + droopAngle} C152 ${160 + droopAngle}, 128 168, 112 172 Z`}
+                d={`M112 171 C134 150, 154 134, 163 ${147 + droopAngle} C154 ${160 + droopAngle}, 129 168, 112 172 Z`}
                 fill={leafHighlight}
               />
-              {/* Mottled leaf dots for Paphiopedilum */}
-              {silhouette === "paphiopedilum" && (
-                <g fill="#D7E6C8" opacity="0.45">
-                  <ellipse cx="78" cy="154" rx="5" ry="2.2" transform="rotate(-12 78 154)" />
-                  <ellipse cx="140" cy="154" rx="5" ry="2.2" transform="rotate(14 140 154)" />
+              {/* Delicate leaf midrib veins */}
+              {!isMini && (
+                <g stroke={leafVein} strokeWidth="1.1" fill="none" opacity="0.55" strokeLinecap="round">
+                  <path d={`M105 170 Q80 156 59 ${149 + droopAngle * 0.8}`} />
+                  <path d={`M115 170 Q138 156 159 ${150 + droopAngle * 0.8}`} />
+                </g>
+              )}
+              {silhouette === "paphiopedilum" && !locked && (
+                <g fill="#D7E6C8" opacity="0.48">
+                  <ellipse cx="78" cy="154" rx="5.2" ry="2.2" transform="rotate(-12 78 154)" />
+                  <ellipse cx="140" cy="154" rx="5.2" ry="2.2" transform="rotate(14 140 154)" />
                   <ellipse cx="68" cy="166" rx="4.5" ry="2" />
                 </g>
               )}
             </g>
           )}
 
-          {/* Resting badge Zzz / quiet leaf curl */}
-          {stage === "resting" && (
+          {/* Silvery-green aerial orchid roots curling gently over the pot rim */}
+          {!isMini && !locked && (
+            <g fill="none" stroke="#9BB39E" strokeWidth="2.4" strokeLinecap="round" opacity="0.82">
+              <path d="M96 171 C84 166, 74 173, 72 184" />
+              <path d="M124 171 C136 168, 146 176, 145 186" />
+            </g>
+          )}
+
+          {/* Resting indicator */}
+          {stage === "resting" && !isMini && !locked && (
             <g fill="#6B7C74" opacity="0.7" fontSize="11" fontWeight="600">
-              <text x="148" y="132">z</text>
-              <text x="157" y="122" fontSize="13">z</text>
+              <text x="148" y="130">z</text>
+              <text x="157" y="120" fontSize="13">z</text>
             </g>
           )}
         </g>
 
         {/* Bark mix mound */}
-        <ellipse cx="110" cy="175" rx="34" ry="8" fill={isOverwatered ? "#3C2F27" : "#5D4536"} />
+        <ellipse
+          cx="110"
+          cy="175"
+          rx="35"
+          ry="8.5"
+          fill={locked ? "#BDB8AC" : isOverwatered ? "#3C2F27" : "#5D4536"}
+        />
         {isOverwatered && (
           <ellipse cx="110" cy="176" rx="22" ry="3.5" fill="#63A4B8" opacity="0.45" />
         )}
 
-        {/* Terracotta Pot */}
+        {/* Terracotta Pot with subtle ceramic highlight */}
         <path
-          d="M72 175 L82 218 C83 221, 95 223, 110 223 C125 223, 137 221, 138 218 L148 175 Z"
-          fill="url(#potGrad)"
+          d="M71 175 L82 219 C83 222, 95 224, 110 224 C125 224, 137 222, 138 219 L149 175 Z"
+          fill={`url(#potGrad-${locked ? "l" : "u"})`}
         />
-        <rect x="68" y="168" width="84" height="11" rx="5" fill="url(#potRim)" />
+        <rect
+          x="67"
+          y="167"
+          width="86"
+          height="11.5"
+          rx="5.5"
+          fill={`url(#potRim-${locked ? "l" : "u"})`}
+        />
+        {!isMini && !locked && (
+          <path
+            d="M84 184 L90 214"
+            stroke="#F4C5AC"
+            strokeWidth="3"
+            strokeLinecap="round"
+            opacity="0.28"
+          />
+        )}
 
         {/* Active Care Visual Effects */}
         {activeEffect === "water" && (

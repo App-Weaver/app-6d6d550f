@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Cloud,
   CloudOff,
   Droplets,
@@ -14,6 +16,7 @@ import {
   LogIn,
   Plus,
   Shovel,
+  SlidersHorizontal,
   Sparkles,
   Sprout,
   Stethoscope,
@@ -90,15 +93,15 @@ const STAGE_LABELS: Record<OrchidLifecycleStage, string> = {
 function badgeClasses(tone: PlantStatusBadge["tone"]): string {
   switch (tone) {
     case "bloom":
-      return "border-[#E3C6DA] bg-[#F8EDF4] text-[#7D3A69]";
+      return "border-[#E3C6DA] bg-[#F8EDF4]/90 text-[#7D3A69]";
     case "thriving":
-      return "border-[#C6DFD3] bg-[#EAF5EF] text-[#265244]";
+      return "border-[#C6DFD3] bg-[#EAF5EF]/90 text-[#265244]";
     case "attention":
-      return "border-[#EBD6A0] bg-[#FDF7E7] text-[#8E5D0E]";
+      return "border-[#EBD6A0] bg-[#FDF7E7]/90 text-[#8E5D0E]";
     case "warning":
-      return "border-[#E8BFB3] bg-[#FDF1EE] text-[#A43C29]";
+      return "border-[#E8BFB3] bg-[#FDF1EE]/90 text-[#A43C29]";
     case "resting":
-      return "border-[#D6DDD9] bg-[#EFF3F1] text-[#4A5A53]";
+      return "border-[#D6DDD9] bg-[#EFF3F1]/90 text-[#4A5A53]";
   }
 }
 
@@ -143,11 +146,16 @@ export function OrchidariumApp({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const [feedback, setFeedback] = useState<{ text: string; tone: "positive" | "caution" | "neutral" } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    text: string;
+    tone: "positive" | "caution" | "neutral";
+  } | null>(null);
   const [activeEffect, setActiveEffect] = useState<CareActionType | null>(null);
   const [awaySummary, setAwaySummary] = useState<AwaySummary | null>(null);
   const [discoveryQueue, setDiscoveryQueue] = useState<BloomDiscoveryEvent[]>([]);
   const [showDiagnosis, setShowDiagnosis] = useState(false);
+  const [showVitalsDrawer, setShowVitalsDrawer] = useState(false);
+  const [showSwitcherMenu, setShowSwitcherMenu] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState<1 | 2>(1);
   const [syncState, setSyncState] = useState<"local" | "syncing" | "synced" | "offline">(
     canSyncCloud ? "syncing" : "local",
@@ -158,9 +166,9 @@ export function OrchidariumApp({
   const pointerStartY = useRef<number | null>(null);
   const effectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingActivityRef = useRef({ careActions: 0, blooms: 0, newDiscoveries: 0 });
 
-  // Clamp selected index whenever orchids list changes
   const safeIndex = Math.min(selectedIndex, Math.max(0, garden.orchids.length - 1));
   const currentPlant = garden.orchids[safeIndex] ?? garden.orchids[0];
   const currentSpecies = getSpecies(currentPlant.speciesId);
@@ -174,7 +182,17 @@ export function OrchidariumApp({
     [currentPlant.speciesId, currentPlant.revealedColorId, currentPlant.stage],
   );
 
-  // Persist to localStorage & debounced cloud sync
+  const showToast = useCallback(
+    (text: string, tone: "positive" | "caution" | "neutral") => {
+      setFeedback({ text, tone });
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = setTimeout(() => {
+        setFeedback((prev) => (prev?.text === text ? null : prev));
+      }, 4500);
+    },
+    [],
+  );
+
   const persistGarden = useCallback(
     (
       nextGarden: GardenState,
@@ -233,7 +251,6 @@ export function OrchidariumApp({
     [canSyncCloud, onReportHubProgress],
   );
 
-  // Initial load from localStorage + cloud sync
   useEffect(() => {
     let active = true;
 
@@ -317,7 +334,6 @@ export function OrchidariumApp({
     };
   }, [canSyncCloud]);
 
-  // 1s clock for cooldown countdowns + 30s gentle simulation tick
   useEffect(() => {
     const secInterval = setInterval(() => {
       setNowMs(Date.now());
@@ -341,7 +357,6 @@ export function OrchidariumApp({
     };
   }, []);
 
-  // Keyboard arrow navigation for carousel
   const goPrev = useCallback(() => {
     setSelectedIndex((i) => (i <= 0 ? Math.max(0, garden.orchids.length - 1) : i - 1));
     setFeedback(null);
@@ -376,7 +391,7 @@ export function OrchidariumApp({
       const now = Date.now();
       const result = applyCareAction(garden, currentPlant.id, action, { lightPosition, now });
       setNowMs(now);
-      setFeedback({ text: result.feedback, tone: result.tone });
+      showToast(result.feedback, result.tone);
 
       if (!result.ok) return;
 
@@ -400,22 +415,22 @@ export function OrchidariumApp({
         newDiscoveries: result.discovery?.isNewColor ? 1 : 0,
       });
     },
-    [currentPlant.id, garden, onboardingStep, persistGarden],
+    [currentPlant.id, garden, onboardingStep, persistGarden, showToast],
   );
 
   function handleAdopt(speciesId: string, nickname?: string) {
     const { garden: nextGarden, plant, error } = adoptOrchid(garden, speciesId, nickname);
     if (error || !plant) {
-      setFeedback({ text: error || "Could not adopt orchid.", tone: "caution" });
+      showToast(error || "Could not adopt orchid.", "caution");
       return;
     }
     setGarden(nextGarden);
     setSelectedIndex(nextGarden.orchids.length - 1);
     setActiveTab("garden");
-    setFeedback({
-      text: `Welcomed ${plant.nickname} to your conservatory! Its bloom color will be a surprise.`,
-      tone: "positive",
-    });
+    showToast(
+      `Welcomed ${plant.nickname} to your conservatory! Its bloom color will be a surprise.`,
+      "positive",
+    );
     persistGarden(nextGarden);
   }
 
@@ -423,10 +438,7 @@ export function OrchidariumApp({
     const nextGarden = retireOrchid(garden, plantId);
     setGarden(nextGarden);
     setSelectedIndex(0);
-    setFeedback({
-      text: "Plant retired gently. Your unlocked species and collection remain intact.",
-      tone: "neutral",
-    });
+    showToast("Plant retired gently. Your unlocked species and collection remain intact.", "neutral");
     persistGarden(nextGarden);
   }
 
@@ -442,7 +454,6 @@ export function OrchidariumApp({
     persistGarden(nextGarden);
   }
 
-  // Pointer swipe handlers
   function onStagePointerDown(e: React.PointerEvent<HTMLDivElement>) {
     pointerStartX.current = e.clientX;
     pointerStartY.current = e.clientY;
@@ -468,7 +479,6 @@ export function OrchidariumApp({
     0,
   );
   const activeDiscovery = discoveryQueue[0] ?? null;
-
   const lightRel = getLightRelation(currentPlant.lightPosition, currentSpecies.idealLight);
 
   return (
@@ -477,21 +487,17 @@ export function OrchidariumApp({
         garden.reducedMotion ? "reduced-motion-enabled" : ""
       }`}
     >
-      {/* Top Header */}
-      <header className="sticky top-0 z-30 border-b border-[#E6E2D8] bg-[#F8F6F1]/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#2F5D50] text-white shadow-xs">
-              <Flower2 className="h-4 w-4" />
+      {/* Whisper-quiet Top Header */}
+      <header className="sticky top-0 z-30 border-b border-[#E6E2D8]/80 bg-[#F8F6F1]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#2F5D50] text-white shadow-xs">
+              <Flower2 className="h-3.5 w-3.5" />
             </span>
-            <div>
-              <h1 className="text-base leading-tight font-semibold tracking-tight text-[#1C2521]">
-                Orchidarium
-              </h1>
-              <p className="text-[11px] text-[#52605A]">
-                {discoveredCount} bloom{discoveredCount === 1 ? "" : "s"} collected · {unlockedCount} species
-              </p>
-            </div>
+            <h1 className="text-sm font-semibold tracking-tight text-[#1C2521]">Orchidarium</h1>
+            <span className="hidden text-[11px] text-[#6B7872] sm:inline">
+              · {discoveredCount} blooms · {unlockedCount} species
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -500,19 +506,19 @@ export function OrchidariumApp({
               onClick={toggleReducedMotion}
               aria-pressed={garden.reducedMotion}
               title="Toggle reduced motion for plant animations"
-              className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                 garden.reducedMotion
                   ? "border-[#2F5D50] bg-[#EAF4EE] text-[#2F5D50]"
-                  : "border-[#DDD7C9] bg-white text-[#52605A] hover:bg-[#F1EDE4]"
+                  : "border-[#E2DDD1] bg-white/80 text-[#52605A] hover:bg-white"
               }`}
             >
-              {garden.reducedMotion ? "Motion: Off" : "Motion: On"}
+              {garden.reducedMotion ? "Motion Off" : "Motion On"}
             </button>
 
             {activeUser ? (
               <div className="flex items-center gap-1.5">
                 <span
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#D4E4DC] bg-[#EDF6F1] px-2 py-1 text-[11px] font-medium text-[#2F5D50]"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#D4E4DC] bg-[#EDF6F1] px-2.5 py-1 text-[11px] font-medium text-[#2F5D50]"
                   title={`Signed in as ${activeUser.email}`}
                 >
                   {syncState === "offline" ? (
@@ -520,23 +526,27 @@ export function OrchidariumApp({
                   ) : (
                     <Cloud className="h-3 w-3" />
                   )}
-                  {syncState === "syncing" ? "Saving…" : syncState === "offline" ? "Local" : "Synced"}
+                  {syncState === "syncing"
+                    ? "Saving"
+                    : syncState === "offline"
+                      ? "Local"
+                      : "Synced"}
                 </span>
                 {!hubSession && (
-                  <SignOutButton className="rounded-lg border border-[#DDD7C9] bg-white px-2 py-1 text-[11px] font-medium text-[#52605A] transition hover:bg-[#F1EDE4] hover:text-[#1C2521]" />
+                  <SignOutButton className="rounded-full border border-[#E2DDD1] bg-white/80 px-2.5 py-1 text-[11px] font-medium text-[#52605A] transition hover:bg-white hover:text-[#1C2521]" />
                 )}
               </div>
             ) : authConfigured || isHubEmbedded ? (
               <Link
                 href="/auth"
-                className="inline-flex items-center gap-1 rounded-lg border border-[#2F5D50]/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2F5D50] transition hover:bg-[#EDF6F1]"
+                className="inline-flex items-center gap-1 rounded-full border border-[#2F5D50]/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2F5D50] transition hover:bg-[#EDF6F1]"
               >
                 <LogIn className="h-3 w-3" />
                 Sign in
               </Link>
             ) : (
-              <span className="rounded-lg border border-[#DDD7C9] bg-white px-2 py-1 text-[11px] text-[#52605A]">
-                Saved locally
+              <span className="rounded-full border border-[#E2DDD1] bg-white/80 px-2.5 py-1 text-[11px] text-[#52605A]">
+                Local
               </span>
             )}
           </div>
@@ -544,136 +554,47 @@ export function OrchidariumApp({
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-3 pb-24">
+      <main
+        className={`mx-auto flex w-full flex-1 flex-col ${
+          activeTab === "garden" ? "max-w-2xl px-3 pt-2 pb-40" : "max-w-2xl px-4 pt-3 pb-24"
+        }`}
+      >
         {!hydrated ? (
-          <div className="flex h-72 items-center justify-center text-sm text-[#52605A]">
+          <div className="flex flex-1 items-center justify-center text-sm text-[#52605A]">
             Opening conservatory…
           </div>
         ) : activeTab === "garden" ? (
-          <div className="space-y-3.5">
-            {/* Gentle 2-step Onboarding Banner */}
+          <div className="relative flex flex-1 flex-col items-center justify-between">
+            {/* Compact Onboarding Pill */}
             {!garden.onboardingCompleted && (
-              <div className="animate-notice-in rounded-2xl border border-[#CBE0D6] bg-[#EDF6F1] p-3.5 text-xs text-[#1E4036]">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-semibold">
-                      {onboardingStep === 1
-                        ? "Step 1 of 2 — Meet your first orchid"
-                        : "Step 2 of 2 — Growing toward bloom"}
-                    </p>
-                    <p className="mt-0.5 leading-relaxed text-[#2F5548]">
-                      {onboardingStep === 1
-                        ? "Tap Water below to give your Moth Orchid its first drink. Each orchid has its own moisture, light, humidity, and nutrient needs."
-                        : "Steady care moves your orchid from Leaves → Spike → Buds → Bloom. Every bloom reveals a surprise color and unlocks new species!"}
-                    </p>
-                  </div>
+              <div className="animate-notice-in mb-2 w-full max-w-lg rounded-2xl border border-[#CBE0D6] bg-[#EDF6F1]/95 px-3.5 py-2.5 text-xs text-[#1E4036] shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="leading-snug">
+                    <strong className="font-semibold">
+                      {onboardingStep === 1 ? "Step 1/2: " : "Step 2/2: "}
+                    </strong>
+                    {onboardingStep === 1
+                      ? "Tap Water below to tend your first Moth Orchid."
+                      : "Steady care grows Leaves → Spike → Buds → Bloom to reveal a surprise color!"}
+                  </p>
                   <button
                     type="button"
                     onClick={finishOnboarding}
-                    className="shrink-0 rounded-lg bg-[#2F5D50] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#254B40]"
+                    className="shrink-0 rounded-full bg-[#2F5D50] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#254B40]"
                   >
-                    {onboardingStep === 2 ? "Got it!" : "Skip"}
+                    {onboardingStep === 2 ? "Done" : "Skip"}
                   </button>
                 </div>
               </div>
             )}
 
-            {/* At-a-glance Plant Switcher Strip */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              {garden.orchids.map((plant, idx) => {
-                const badge = getPlantStatusBadge(plant);
-                const selected = idx === safeIndex;
-                return (
-                  <button
-                    key={plant.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedIndex(idx);
-                      setFeedback(null);
-                    }}
-                    className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition ${
-                      selected
-                        ? "border-[#2F5D50] bg-[#2F5D50] font-semibold text-white shadow-xs"
-                        : "border-[#E2DDD1] bg-white text-[#1C2521] hover:bg-[#F3EFE6]"
-                    }`}
-                  >
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        selected ? "bg-[#A7E0C4]" : dotColor(badge.tone)
-                      }`}
-                    />
-                    <span className="max-w-[110px] truncate">{plant.nickname}</span>
-                    <span
-                      className={`text-[10px] ${
-                        selected ? "text-white/85" : "text-[#52605A]"
-                      }`}
-                    >
-                      {badge.label}
-                    </span>
-                  </button>
-                );
-              })}
-
-              {garden.orchids.length < MAX_GARDEN_ORCHIDS && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("catalog")}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed border-[#BFCAC4] bg-[#F2F6F3] px-3 py-1.5 text-xs font-medium text-[#2F5D50] transition hover:bg-[#E4EFE9]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add orchid
-                </button>
-              )}
-            </div>
-
-            {/* Swipeable Orchid Stage Card */}
-            <section
-              aria-label="Current orchid"
-              onPointerDown={onStagePointerDown}
-              onPointerUp={onStagePointerUp}
-              className="relative touch-pan-y overflow-hidden rounded-3xl border border-[#E6E2D8] bg-white p-4 shadow-xs"
-            >
-              {/* Plant Title + Status Badge */}
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-lg font-semibold text-[#1C2521]">
-                      {currentPlant.nickname}
-                    </h2>
-                    {garden.orchids.length > 1 && (
-                      <span className="font-mono text-[11px] text-[#6B7872]">
-                        {safeIndex + 1}/{garden.orchids.length}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-[#52605A]">
-                    {currentSpecies.name} · Day {Math.max(1, Math.floor(currentPlant.ageDays) + 1)}
-                  </p>
-                </div>
-
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${badgeClasses(
-                    currentBadge.tone,
-                  )}`}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${dotColor(currentBadge.tone)}`} />
-                  {currentBadge.label}
-                </span>
-              </div>
-
-              {/* Carousel Stage with Prev/Next Controls */}
-              <div className="relative my-1 flex items-center justify-center">
-                {garden.orchids.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={goPrev}
-                    aria-label="Previous orchid"
-                    className="absolute left-0 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-[#E6E2D8] bg-[#FCFBF8]/90 text-[#1C2521] shadow-xs transition hover:bg-[#F0ECE2] active:scale-95"
-                  >
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                )}
-
+            {/* Top Floating Plant Identity + Switcher Trigger */}
+            <div className="flex w-full max-w-lg items-center justify-between gap-2 px-1">
+              <button
+                type="button"
+                onClick={() => setShowSwitcherMenu((v) => !v)}
+                className="group flex items-center gap-2 rounded-2xl border border-[#E6E2D8]/80 bg-white/80 py-1 pr-3 pl-1.5 text-left shadow-xs backdrop-blur-xs transition hover:bg-white"
+              >
                 <OrchidIllustration
                   silhouette={currentSpecies.silhouette}
                   stage={currentPlant.stage}
@@ -682,60 +603,325 @@ export function OrchidariumApp({
                   lightPosition={currentPlant.lightPosition}
                   issues={currentIssues}
                   revealedColor={revealedColor}
-                  activeEffect={activeEffect}
-                  reducedMotion={garden.reducedMotion}
-                  size="lg"
+                  reducedMotion
+                  size="xs"
                 />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1">
+                    <span className="max-w-[150px] truncate text-sm font-semibold text-[#1C2521]">
+                      {currentPlant.nickname}
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-[#52605A] transition-transform ${
+                        showSwitcherMenu ? "rotate-180" : ""
+                      }`}
+                    />
+                  </div>
+                  <p className="text-[11px] text-[#52605A]">
+                    {currentSpecies.name} · Day {Math.max(1, Math.floor(currentPlant.ageDays) + 1)}
+                    {garden.orchids.length > 1
+                      ? ` · ${safeIndex + 1}/${garden.orchids.length}`
+                      : ""}
+                  </p>
+                </div>
+              </button>
 
-                {garden.orchids.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={goNext}
-                    aria-label="Next orchid"
-                    className="absolute right-0 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-[#E6E2D8] bg-[#FCFBF8]/90 text-[#1C2521] shadow-xs transition hover:bg-[#F0ECE2] active:scale-95"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                )}
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-xs backdrop-blur-xs ${badgeClasses(
+                  currentBadge.tone,
+                )}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${dotColor(currentBadge.tone)}`} />
+                {currentBadge.label}
+              </span>
+            </div>
+
+            {/* Expandable Conservatory Bench Switcher Menu (with Orchid Artwork!) */}
+            {showSwitcherMenu && (
+              <div className="animate-notice-in mt-2 w-full max-w-lg rounded-3xl border border-[#E6E2D8] bg-white/95 p-3 shadow-lg backdrop-blur-md">
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <span className="text-[11px] font-semibold tracking-wide text-[#52605A] uppercase">
+                    Your Conservatory ({garden.orchids.length}/{MAX_GARDEN_ORCHIDS})
+                  </span>
+                  {garden.orchids.length < MAX_GARDEN_ORCHIDS && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSwitcherMenu(false);
+                        setActiveTab("catalog");
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#EDF6F1] px-2.5 py-1 text-[11px] font-semibold text-[#2F5D50] transition hover:bg-[#DFEFE6]"
+                    >
+                      <Plus className="h-3 w-3" />
+                      Add orchid
+                    </button>
+                  )}
+                </div>
+                <div className="grid max-h-60 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
+                  {garden.orchids.map((plant, idx) => {
+                    const sp = getSpecies(plant.speciesId);
+                    const badge = getPlantStatusBadge(plant);
+                    const pIssues = getPlantIssues(plant);
+                    const pColor =
+                      plant.stage === "bloom"
+                        ? getBloomColor(plant.speciesId, plant.revealedColorId)
+                        : null;
+                    const selected = idx === safeIndex;
+
+                    return (
+                      <button
+                        key={plant.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedIndex(idx);
+                          setShowSwitcherMenu(false);
+                          setFeedback(null);
+                        }}
+                        className={`flex flex-col items-center rounded-2xl border p-2.5 text-center transition ${
+                          selected
+                            ? "border-[#2F5D50] bg-[#EDF6F1] shadow-xs"
+                            : "border-[#EAE6DD] bg-[#FCFBF8] hover:border-[#C6D8CF] hover:bg-white"
+                        }`}
+                      >
+                        <OrchidIllustration
+                          silhouette={sp.silhouette}
+                          stage={plant.stage}
+                          stageProgress={plant.stageProgress}
+                          health={plant.health}
+                          lightPosition={plant.lightPosition}
+                          issues={pIssues}
+                          revealedColor={pColor}
+                          reducedMotion
+                          size="sm"
+                        />
+                        <span className="mt-1 w-full truncate text-xs font-semibold text-[#1C2521]">
+                          {plant.nickname}
+                        </span>
+                        <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] text-[#52605A]">
+                          <span className={`h-1.5 w-1.5 rounded-full ${dotColor(badge.tone)}`} />
+                          {badge.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+            )}
 
-              {/* Revealed bloom badge (only shown when actually in bloom!) */}
-              {currentPlant.stage === "bloom" && revealedColor ? (
-                <div className="mb-3 flex items-center justify-center">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[#E3C6DA] bg-[#FBF4F9] px-3 py-1 text-xs font-medium text-[#70345D]">
+            {/* HERO ORCHID ARTWORK STAGE — Open, sunlit, unboxed */}
+            <section
+              aria-label="Current orchid artwork"
+              onPointerDown={onStagePointerDown}
+              onPointerUp={onStagePointerUp}
+              className="relative flex w-full flex-1 touch-pan-y flex-col items-center justify-center py-2"
+            >
+              {garden.orchids.length > 1 && (
+                <button
+                  type="button"
+                  onClick={goPrev}
+                  aria-label="Previous orchid"
+                  className="absolute left-1 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-[#E6E2D8]/90 bg-white/75 text-[#1C2521] shadow-xs backdrop-blur-xs transition hover:bg-white active:scale-95"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+              )}
+
+              <OrchidIllustration
+                silhouette={currentSpecies.silhouette}
+                stage={currentPlant.stage}
+                stageProgress={currentPlant.stageProgress}
+                health={currentPlant.health}
+                lightPosition={currentPlant.lightPosition}
+                issues={currentIssues}
+                revealedColor={revealedColor}
+                activeEffect={activeEffect}
+                reducedMotion={garden.reducedMotion}
+                size="hero"
+              />
+
+              {garden.orchids.length > 1 && (
+                <button
+                  type="button"
+                  onClick={goNext}
+                  aria-label="Next orchid"
+                  className="absolute right-1 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-[#E6E2D8]/90 bg-white/75 text-[#1C2521] shadow-xs backdrop-blur-xs transition hover:bg-white active:scale-95"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+              )}
+
+              {/* Subtle Bloom / Lifecycle Caption right below the pot */}
+              <div className="mt-1 flex flex-col items-center gap-1.5 text-center">
+                {currentPlant.stage === "bloom" && revealedColor ? (
+                  <span className="inline-flex items-center gap-2 rounded-full border border-[#E3C6DA] bg-white/85 px-3 py-1 text-xs font-medium text-[#70345D] shadow-xs backdrop-blur-xs">
                     <span
                       className="h-3 w-3 rounded-full border border-black/15"
                       style={{ backgroundColor: revealedColor.petal }}
                     />
-                    {revealedColor.name} · ~{Math.max(1, Math.ceil(currentPlant.bloomDaysRemaining))}d of bloom left
+                    {revealedColor.name} · ~{Math.max(1, Math.ceil(currentPlant.bloomDaysRemaining))}d left
                   </span>
-                </div>
-              ) : (
-                <p className="mb-3 text-center text-xs text-[#52605A]">{currentBadge.shortHint}</p>
-              )}
-
-              {/* Lifecycle Progress Stepper */}
-              <div className="rounded-2xl bg-[#F8F6F1] p-3">
-                <div className="flex items-center justify-between text-[11px] font-medium">
-                  <span className="text-[#1C2521]">
-                    Stage: <strong>{STAGE_LABELS[currentPlant.stage]}</strong>
-                  </span>
-                  <span className="font-mono text-[#52605A]">
-                    {currentPlant.stage === "bloom"
-                      ? "In full flower"
-                      : `${Math.round(currentPlant.stageProgress)}%`}
-                  </span>
-                </div>
-
-                {currentPlant.stage === "resting" ? (
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#E3DED3]">
-                    <div
-                      className="h-full rounded-full bg-[#6C8278] transition-all duration-500"
-                      style={{ width: `${currentPlant.stageProgress}%` }}
-                    />
-                  </div>
                 ) : (
-                  <div className="mt-2 grid grid-cols-4 gap-1.5">
+                  <div className="flex items-center gap-2 rounded-full border border-[#E6E2D8]/80 bg-white/75 px-3 py-1 text-[11px] text-[#52605A] backdrop-blur-xs">
+                    <span className="font-semibold text-[#1C2521]">
+                      {STAGE_LABELS[currentPlant.stage]}
+                    </span>
+                    <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[#E3DED3]">
+                      <div
+                        className="h-full rounded-full bg-[#2F5D50] transition-all duration-500"
+                        style={{ width: `${Math.max(10, currentPlant.stageProgress)}%` }}
+                      />
+                    </div>
+                    <span className="font-mono">{Math.round(currentPlant.stageProgress)}%</span>
+                  </div>
+                )}
+
+                {/* Carousel Dots */}
+                {garden.orchids.length > 1 && (
+                  <div className="flex items-center gap-1.5 pt-0.5" aria-label="Orchid pagination">
+                    {garden.orchids.map((plant, idx) => (
+                      <button
+                        key={plant.id}
+                        type="button"
+                        aria-label={`Select ${plant.nickname}`}
+                        onClick={() => {
+                          setSelectedIndex(idx);
+                          setFeedback(null);
+                        }}
+                        className={`h-1.5 rounded-full transition-all ${
+                          idx === safeIndex
+                            ? "w-5 bg-[#2F5D50]"
+                            : "w-1.5 bg-[#CFCAC0] hover:bg-[#9BA59F]"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+        ) : activeTab === "catalog" ? (
+          <CatalogView
+            garden={garden}
+            reducedMotion={garden.reducedMotion}
+            onAdopt={handleAdopt}
+          />
+        ) : (
+          <CollectionView
+            garden={garden}
+            reducedMotion={garden.reducedMotion}
+            onQuickAdopt={(speciesId) => handleAdopt(speciesId)}
+          />
+        )}
+      </main>
+
+      {/* Tucked-Away Floating Care Controls (Garden tab only) */}
+      {hydrated && activeTab === "garden" && (
+        <div className="pointer-events-none fixed right-0 bottom-16 left-0 z-30 px-3">
+          <div className="pointer-events-auto mx-auto flex max-w-md flex-col items-center gap-2">
+            {/* Ephemeral Care Toast */}
+            {feedback && (
+              <div
+                role="status"
+                className={`animate-notice-in w-full rounded-2xl border px-3.5 py-2 text-center text-xs font-medium shadow-md backdrop-blur-md ${
+                  feedback.tone === "caution"
+                    ? "border-[#EEDCA8] bg-[#FDF9EC]/95 text-[#7D520D]"
+                    : feedback.tone === "positive"
+                      ? "border-[#CBE0D6] bg-[#EDF6F1]/95 text-[#214A3D]"
+                      : "border-[#E6E2D8] bg-white/95 text-[#3C4A44]"
+                }`}
+              >
+                {feedback.text}
+              </div>
+            )}
+
+            {/* Collapsible Vitals, Lifecycle & Light Drawer */}
+            {showVitalsDrawer && (
+              <div className="animate-notice-in w-full rounded-3xl border border-[#E6E2D8] bg-white/95 p-3.5 shadow-xl backdrop-blur-md">
+                {/* Light Selector */}
+                <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-[#F8F6F1] p-1.5">
+                  <span className="flex items-center gap-1.5 pl-2 text-xs font-medium text-[#52605A]">
+                    <Sun className="h-3.5 w-3.5 text-[#C88A2B]" />
+                    Window Light
+                  </span>
+                  <div className="flex gap-1">
+                    {(["shade", "indirect", "bright"] as LightPosition[]).map((pos) => {
+                      const active = currentPlant.lightPosition === pos;
+                      return (
+                        <button
+                          key={pos}
+                          type="button"
+                          onClick={() => handleCare("light", pos)}
+                          className={`rounded-xl px-2.5 py-1 text-xs font-semibold capitalize transition ${
+                            active
+                              ? lightRel === "ideal"
+                                ? "bg-[#2F5D50] text-white shadow-xs"
+                                : "bg-[#C88A2B] text-white shadow-xs"
+                              : "text-[#52605A] hover:bg-[#EDE9DF]"
+                          }`}
+                        >
+                          {pos}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 4 Vital Meters */}
+                <div className="grid grid-cols-4 gap-2 text-center">
+                  {[
+                    {
+                      label: "Health",
+                      value: Math.round(currentPlant.health),
+                      alert: currentPlant.health < 48,
+                      bar: "bg-[#2F5D50]",
+                    },
+                    {
+                      label: "Moisture",
+                      value: Math.round(currentPlant.moisture),
+                      alert:
+                        currentIssues.includes("thirsty") || currentIssues.includes("overwatered"),
+                      bar: "bg-[#3B8296]",
+                    },
+                    {
+                      label: "Humidity",
+                      value: Math.round(currentPlant.humidity),
+                      alert: currentIssues.includes("low_humidity"),
+                      bar: "bg-[#5B93A4]",
+                    },
+                    {
+                      label: "Nutrients",
+                      value: Math.round(currentPlant.nutrients),
+                      alert: currentIssues.includes("low_nutrients"),
+                      bar: "bg-[#C88A2B]",
+                    },
+                  ].map((stat) => (
+                    <div
+                      key={stat.label}
+                      className={`rounded-xl border px-2 py-1.5 ${
+                        stat.alert
+                          ? "border-[#E9C4B8] bg-[#FDF4F1]"
+                          : "border-[#EEEAE0] bg-[#FCFBF8]"
+                      }`}
+                    >
+                      <div className="text-[10px] font-medium text-[#52605A]">{stat.label}</div>
+                      <div className="font-mono text-xs font-semibold text-[#1C2521]">
+                        {stat.value}%
+                      </div>
+                      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[#E6E2D8]">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            stat.alert ? "bg-[#C24B36]" : stat.bar
+                          }`}
+                          style={{ width: `${stat.value}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Lifecycle Stepper */}
+                {currentPlant.stage !== "resting" && (
+                  <div className="mt-3 grid grid-cols-4 gap-1.5">
                     {STAGE_ORDER.map((st, i) => {
                       const currentIdx = STAGE_ORDER.indexOf(currentPlant.stage);
                       const fill =
@@ -767,174 +953,86 @@ export function OrchidariumApp({
                   </div>
                 )}
               </div>
-
-              {/* At-a-glance Vital Meters */}
-              <div className="mt-3 grid grid-cols-4 gap-2 text-center">
-                {[
-                  {
-                    label: "Health",
-                    value: Math.round(currentPlant.health),
-                    alert: currentPlant.health < 48,
-                    bar: "bg-[#2F5D50]",
-                  },
-                  {
-                    label: "Moisture",
-                    value: Math.round(currentPlant.moisture),
-                    alert:
-                      currentIssues.includes("thirsty") || currentIssues.includes("overwatered"),
-                    bar: "bg-[#3B8296]",
-                  },
-                  {
-                    label: "Humidity",
-                    value: Math.round(currentPlant.humidity),
-                    alert: currentIssues.includes("low_humidity"),
-                    bar: "bg-[#5B93A4]",
-                  },
-                  {
-                    label: "Nutrients",
-                    value: Math.round(currentPlant.nutrients),
-                    alert: currentIssues.includes("low_nutrients"),
-                    bar: "bg-[#C88A2B]",
-                  },
-                ].map((stat) => (
-                  <div
-                    key={stat.label}
-                    className={`rounded-xl border px-2 py-2 ${
-                      stat.alert
-                        ? "border-[#E9C4B8] bg-[#FDF4F1]"
-                        : "border-[#EEEAE0] bg-[#FCFBF8]"
-                    }`}
-                  >
-                    <div className="text-[10px] font-medium text-[#52605A]">{stat.label}</div>
-                    <div className="mt-0.5 font-mono text-xs font-semibold text-[#1C2521]">
-                      {stat.value}%
-                    </div>
-                    <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[#E6E2D8]">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          stat.alert ? "bg-[#C24B36]" : stat.bar
-                        }`}
-                        style={{ width: `${stat.value}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Plain-Language Care Feedback */}
-            {feedback && (
-              <div
-                role="status"
-                className={`animate-notice-in rounded-2xl border px-3.5 py-2.5 text-xs font-medium ${
-                  feedback.tone === "caution"
-                    ? "border-[#EEDCA8] bg-[#FDF9EC] text-[#7D520D]"
-                    : feedback.tone === "positive"
-                      ? "border-[#CBE0D6] bg-[#EDF6F1] text-[#214A3D]"
-                      : "border-[#E6E2D8] bg-white text-[#3C4A44]"
-                }`}
-              >
-                {feedback.text}
-              </div>
             )}
 
-            {/* One-Handed Care Action Dock */}
-            <section
-              aria-label="Care actions"
-              className="rounded-3xl border border-[#E6E2D8] bg-white p-3.5 shadow-xs"
-            >
-              {/* Light Position 3-way Selector */}
-              <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-[#F8F6F1] p-1.5">
-                <span className="flex items-center gap-1.5 pl-2 text-xs font-medium text-[#52605A]">
-                  <Sun className="h-3.5 w-3.5 text-[#C88A2B]" />
-                  Light
-                </span>
-                <div className="flex gap-1">
-                  {(["shade", "indirect", "bright"] as LightPosition[]).map((pos) => {
-                    const active = currentPlant.lightPosition === pos;
-                    return (
-                      <button
-                        key={pos}
-                        type="button"
-                        onClick={() => handleCare("light", pos)}
-                        className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold capitalize transition ${
-                          active
-                            ? lightRel === "ideal"
-                              ? "bg-[#2F5D50] text-white shadow-xs"
-                              : "bg-[#C88A2B] text-white shadow-xs"
-                            : "text-[#52605A] hover:bg-[#EDE9DF]"
-                        }`}
-                      >
-                        {pos}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+            {/* Sleek Floating Care Pill Dock */}
+            <div className="flex items-center gap-1 rounded-full border border-[#E2DDD1] bg-white/92 p-1.5 shadow-lg backdrop-blur-md">
+              {(
+                [
+                  { id: "water", label: "Water", icon: Droplets, accent: "text-[#2D6E82]" },
+                  { id: "mist", label: "Mist", icon: Wind, accent: "text-[#427D8F]" },
+                  { id: "feed", label: "Feed", icon: Sparkles, accent: "text-[#B57B1B]" },
+                  { id: "repot", label: "Repot", icon: Shovel, accent: "text-[#7A543E]" },
+                ] as const
+              ).map((btn) => {
+                const Icon = btn.icon;
+                const remMs = getActionCooldownRemainingMs(currentPlant, btn.id, nowMs);
+                const cooling = remMs > 0;
+                const secs = Math.ceil(remMs / 1000);
+                return (
+                  <button
+                    key={btn.id}
+                    type="button"
+                    disabled={cooling}
+                    onClick={() => handleCare(btn.id)}
+                    aria-label={cooling ? `${btn.label} ready in ${secs}s` : btn.label}
+                    className={`flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition active:scale-95 ${
+                      cooling
+                        ? "cursor-not-allowed bg-[#F3F0E8] text-[#8E9893]"
+                        : "bg-[#F8F6F1] text-[#1C2521] hover:bg-[#EAF4EE]"
+                    }`}
+                  >
+                    <Icon className={`h-4 w-4 ${cooling ? "text-[#A0AAA4]" : btn.accent}`} />
+                    <span className="hidden sm:inline">{cooling ? `${secs}s` : btn.label}</span>
+                    {cooling && <span className="font-mono text-[10px] sm:hidden">{secs}s</span>}
+                  </button>
+                );
+              })}
 
-              {/* Primary Care Buttons */}
-              <div className="grid grid-cols-5 gap-2">
-                {(
-                  [
-                    { id: "water", label: "Water", icon: Droplets, accent: "text-[#2D6E82]" },
-                    { id: "mist", label: "Mist", icon: Wind, accent: "text-[#427D8F]" },
-                    { id: "feed", label: "Feed", icon: Sparkles, accent: "text-[#B57B1B]" },
-                    { id: "repot", label: "Repot", icon: Shovel, accent: "text-[#7A543E]" },
-                  ] as const
-                ).map((btn) => {
-                  const Icon = btn.icon;
-                  const remMs = getActionCooldownRemainingMs(currentPlant, btn.id, nowMs);
-                  const cooling = remMs > 0;
-                  const secs = Math.ceil(remMs / 1000);
-                  return (
-                    <button
-                      key={btn.id}
-                      type="button"
-                      disabled={cooling}
-                      onClick={() => handleCare(btn.id)}
-                      className={`flex flex-col items-center justify-center gap-1 rounded-2xl border py-2.5 text-xs font-semibold transition active:scale-[0.96] ${
-                        cooling
-                          ? "cursor-not-allowed border-[#ECE8DF] bg-[#F7F5EF] text-[#8E9893]"
-                          : "border-[#E6E2D8] bg-[#FCFBF8] text-[#1C2521] hover:border-[#C6D8CF] hover:bg-[#F2F8F5]"
-                      }`}
-                    >
-                      <Icon className={`h-4 w-4 ${cooling ? "text-[#A0AAA4]" : btn.accent}`} />
-                      <span>{cooling ? `${secs}s` : btn.label}</span>
-                    </button>
-                  );
-                })}
+              <span className="mx-0.5 h-5 w-px bg-[#E6E2D8]" aria-hidden="true" />
 
-                <button
-                  type="button"
-                  onClick={() => setShowDiagnosis(true)}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-2xl border py-2.5 text-xs font-semibold transition active:scale-[0.96] ${
-                    currentIssues.length > 0
-                      ? "border-[#E8BFB3] bg-[#FDF1EE] text-[#A43C29] hover:bg-[#FCE6E0]"
-                      : "border-[#E6E2D8] bg-[#FCFBF8] text-[#1C2521] hover:bg-[#F2F8F5]"
-                  }`}
-                >
-                  <Stethoscope className="h-4 w-4" />
-                  <span>Check</span>
-                </button>
-              </div>
-            </section>
+              <button
+                type="button"
+                onClick={() => setShowVitalsDrawer((v) => !v)}
+                aria-expanded={showVitalsDrawer}
+                aria-label="Toggle vitals and window light"
+                className={`flex items-center gap-1 rounded-full px-2.5 py-2 text-xs font-semibold transition active:scale-95 ${
+                  showVitalsDrawer
+                    ? "bg-[#2F5D50] text-white"
+                    : "bg-[#F8F6F1] text-[#52605A] hover:bg-[#EDE9DF]"
+                }`}
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+                {showVitalsDrawer ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowDiagnosis(true)}
+                aria-label="Orchid check-up and diagnosis"
+                className={`flex items-center justify-center rounded-full p-2 transition active:scale-95 ${
+                  currentIssues.length > 0
+                    ? "bg-[#FDF1EE] text-[#A43C29] hover:bg-[#FCE4DD]"
+                    : "bg-[#F8F6F1] text-[#52605A] hover:bg-[#EDE9DF]"
+                }`}
+              >
+                <Stethoscope className="h-4 w-4" />
+              </button>
+            </div>
           </div>
-        ) : activeTab === "catalog" ? (
-          <CatalogView garden={garden} onAdopt={handleAdopt} />
-        ) : (
-          <CollectionView
-            garden={garden}
-            onQuickAdopt={(speciesId) => handleAdopt(speciesId)}
-          />
-        )}
-      </main>
+        </div>
+      )}
 
-      {/* Bottom Tab Navigation (One-Handed Mobile First) */}
+      {/* Bottom Tab Navigation */}
       <nav
         aria-label="Primary"
-        className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E6E2D8] bg-[#FCFBF8]/95 backdrop-blur-xs"
+        className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E6E2D8]/90 bg-[#FCFBF8]/95 backdrop-blur-md"
       >
-        <div className="mx-auto grid max-w-xl grid-cols-3 px-2 py-2">
+        <div className="mx-auto grid max-w-xl grid-cols-3 px-2 py-1.5">
           {(
             [
               { id: "garden", label: "Garden", icon: Sprout },
@@ -948,8 +1046,11 @@ export function OrchidariumApp({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-xs font-semibold transition ${
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setShowSwitcherMenu(false);
+                }}
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition ${
                   active ? "bg-[#EAF4EE] text-[#2F5D50]" : "text-[#52605A] hover:text-[#1C2521]"
                 }`}
               >
@@ -963,7 +1064,11 @@ export function OrchidariumApp({
 
       {/* Modals */}
       {awaySummary && (
-        <AwaySummaryModal summary={awaySummary} onClose={() => setAwaySummary(null)} />
+        <AwaySummaryModal
+          summary={awaySummary}
+          orchids={garden.orchids}
+          onClose={() => setAwaySummary(null)}
+        />
       )}
 
       {activeDiscovery && !awaySummary && (
