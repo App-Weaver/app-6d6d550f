@@ -162,8 +162,13 @@ export function OrchidariumApp({
   );
 
   // Swipe gesture state
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const pointerStartX = useRef<number | null>(null);
   const pointerStartY = useRef<number | null>(null);
+  const pointerStartTime = useRef<number>(0);
+  const dragLocked = useRef<"horizontal" | "vertical" | null>(null);
+  const [dragOffsetPx, setDragOffsetPx] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
   const effectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -455,21 +460,77 @@ export function OrchidariumApp({
   }
 
   function onStagePointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if ((e.target as HTMLElement | null)?.closest("button")) return;
+    if (e.button !== 0 && e.pointerType === "mouse") return;
     pointerStartX.current = e.clientX;
     pointerStartY.current = e.clientY;
+    pointerStartTime.current = Date.now();
+    dragLocked.current = null;
   }
 
-  function onStagePointerUp(e: React.PointerEvent<HTMLDivElement>) {
+  function onStagePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (pointerStartX.current === null || pointerStartY.current === null) return;
     const dx = e.clientX - pointerStartX.current;
     const dy = e.clientY - pointerStartY.current;
+
+    if (dragLocked.current === null) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        dragLocked.current = "horizontal";
+        setIsDragging(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore if capture is unsupported
+        }
+      } else {
+        dragLocked.current = "vertical";
+        return;
+      }
+    }
+
+    if (dragLocked.current !== "horizontal") return;
+
+    const atStart = safeIndex === 0 && dx > 0;
+    const atEnd = safeIndex === garden.orchids.length - 1 && dx < 0;
+    const resistantDx = atStart || atEnd ? dx * 0.28 : dx;
+    setDragOffsetPx(resistantDx);
+  }
+
+  function finishStageDrag(e: React.PointerEvent<HTMLDivElement>) {
+    if (pointerStartX.current === null) return;
+    const dx = e.clientX - pointerStartX.current;
+    const elapsedMs = Math.max(1, Date.now() - pointerStartTime.current);
+    const velocity = dx / elapsedMs;
+    const wasHorizontal = dragLocked.current === "horizontal";
+
     pointerStartX.current = null;
     pointerStartY.current = null;
+    dragLocked.current = null;
 
-    if (garden.orchids.length <= 1) return;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-      if (dx < 0) goNext();
-      else goPrev();
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    }
+
+    setIsDragging(false);
+    setDragOffsetPx(0);
+
+    if (!wasHorizontal || garden.orchids.length <= 1) return;
+
+    const stageWidth = stageRef.current?.clientWidth || 360;
+    const threshold = Math.min(96, stageWidth * 0.22);
+    const isFlick = Math.abs(velocity) > 0.35 && Math.abs(dx) > 24;
+
+    if ((dx < -threshold || (isFlick && dx < 0)) && safeIndex < garden.orchids.length - 1) {
+      setSelectedIndex(safeIndex + 1);
+      setFeedback(null);
+    } else if ((dx > threshold || (isFlick && dx > 0)) && safeIndex > 0) {
+      setSelectedIndex(safeIndex - 1);
+      setFeedback(null);
     }
   }
 
@@ -708,12 +769,21 @@ export function OrchidariumApp({
               </div>
             )}
 
-            {/* HERO ORCHID ARTWORK STAGE — Open, sunlit, unboxed */}
+            {/* HERO ORCHID ARTWORK STAGE — Open, sunlit, unboxed, finger-tracking carousel */}
             <section
+              ref={stageRef}
               aria-label="Current orchid artwork"
               onPointerDown={onStagePointerDown}
-              onPointerUp={onStagePointerUp}
-              className="relative flex w-full flex-1 touch-pan-y flex-col items-center justify-center py-2"
+              onPointerMove={onStagePointerMove}
+              onPointerUp={finishStageDrag}
+              onPointerCancel={finishStageDrag}
+              className={`relative flex w-full flex-1 touch-pan-y flex-col items-center justify-center overflow-hidden py-2 select-none ${
+                garden.orchids.length > 1
+                  ? isDragging
+                    ? "cursor-grabbing"
+                    : "cursor-grab"
+                  : ""
+              }`}
             >
               {garden.orchids.length > 1 && (
                 <button
@@ -726,18 +796,49 @@ export function OrchidariumApp({
                 </button>
               )}
 
-              <OrchidIllustration
-                silhouette={currentSpecies.silhouette}
-                stage={currentPlant.stage}
-                stageProgress={currentPlant.stageProgress}
-                health={currentPlant.health}
-                lightPosition={currentPlant.lightPosition}
-                issues={currentIssues}
-                revealedColor={revealedColor}
-                activeEffect={activeEffect}
-                reducedMotion={garden.reducedMotion}
-                size="hero"
-              />
+              <div className="w-full overflow-hidden">
+                <div
+                  className="flex w-full will-change-transform"
+                  style={{
+                    transform: `translate3d(calc(${-safeIndex * 100}% + ${dragOffsetPx}px), 0, 0)`,
+                    transition:
+                      isDragging || garden.reducedMotion
+                        ? "none"
+                        : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)",
+                  }}
+                >
+                  {garden.orchids.map((plant, idx) => {
+                    const sp = getSpecies(plant.speciesId);
+                    const pIssues = getPlantIssues(plant);
+                    const pColor =
+                      plant.stage === "bloom"
+                        ? getBloomColor(plant.speciesId, plant.revealedColorId)
+                        : null;
+                    const isCurrent = idx === safeIndex;
+
+                    return (
+                      <div
+                        key={plant.id}
+                        aria-hidden={!isCurrent}
+                        className="flex w-full shrink-0 items-center justify-center"
+                      >
+                        <OrchidIllustration
+                          silhouette={sp.silhouette}
+                          stage={plant.stage}
+                          stageProgress={plant.stageProgress}
+                          health={plant.health}
+                          lightPosition={plant.lightPosition}
+                          issues={pIssues}
+                          revealedColor={pColor}
+                          activeEffect={isCurrent ? activeEffect : null}
+                          reducedMotion={garden.reducedMotion || !isCurrent}
+                          size="hero"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
 
               {garden.orchids.length > 1 && (
                 <button
