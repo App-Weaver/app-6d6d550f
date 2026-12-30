@@ -29,52 +29,52 @@ const PHASE_BASE: Record<
   morning: {
     phase: "morning",
     label: "Morning Sun",
-    pageBackground: "linear-gradient(180deg, #FBF8F1 0%, #F7F5EE 55%, #F4F2EB 100%)",
+    pageBackground: "linear-gradient(165deg, #FDF6E3 0%, #F9F5EB 48%, #EEF4EE 100%)",
     stageGlow:
-      "radial-gradient(ellipse 68% 58% at 32% 24%, rgba(255, 224, 166, 0.34) 0%, rgba(236, 246, 238, 0.16) 52%, rgba(248, 246, 241, 0) 80%)",
+      "radial-gradient(ellipse 85% 65% at 20% 10%, rgba(255, 214, 140, 0.44) 0%, rgba(235, 245, 236, 0.22) 55%, rgba(248, 246, 241, 0) 85%)",
     beamGradient:
-      "linear-gradient(112deg, rgba(255, 236, 194, 0.42) 0%, rgba(255, 244, 220, 0.14) 55%, rgba(255, 248, 235, 0) 100%)",
+      "linear-gradient(115deg, rgba(255, 232, 178, 0.46) 0%, rgba(255, 243, 214, 0.18) 55%, rgba(255, 248, 235, 0) 100%)",
     beamAngleDeg: -16,
-    baseOpacity: 0.72,
+    baseOpacity: 0.78,
     accentColor: "#C88A2B",
     isEvening: false,
   },
   midday: {
     phase: "midday",
     label: "Bright Midday",
-    pageBackground: "linear-gradient(180deg, #F8F7F2 0%, #F6F6F0 55%, #F3F4EE 100%)",
+    pageBackground: "linear-gradient(180deg, #FBF9F1 0%, #F5F7F1 50%, #ECF2EC 100%)",
     stageGlow:
-      "radial-gradient(ellipse 72% 58% at 50% 18%, rgba(255, 250, 230, 0.5) 0%, rgba(224, 242, 232, 0.22) 55%, rgba(248, 246, 241, 0) 82%)",
+      "radial-gradient(ellipse 90% 65% at 50% 6%, rgba(255, 248, 214, 0.52) 0%, rgba(214, 238, 224, 0.26) 55%, rgba(248, 246, 241, 0) 86%)",
     beamGradient:
-      "linear-gradient(180deg, rgba(255, 253, 240, 0.48) 0%, rgba(238, 248, 242, 0.14) 60%, rgba(248, 246, 241, 0) 100%)",
+      "linear-gradient(180deg, rgba(255, 252, 232, 0.5) 0%, rgba(232, 246, 238, 0.18) 60%, rgba(248, 246, 241, 0) 100%)",
     beamAngleDeg: 0,
-    baseOpacity: 0.68,
+    baseOpacity: 0.74,
     accentColor: "#2F5D50",
     isEvening: false,
   },
   golden: {
     phase: "golden",
     label: "Golden Hour",
-    pageBackground: "linear-gradient(180deg, #FAF3E8 0%, #F8F1E6 55%, #F4ECE1 100%)",
+    pageBackground: "linear-gradient(195deg, #FCEAD1 0%, #F8EFE1 50%, #F2E7D8 100%)",
     stageGlow:
-      "radial-gradient(ellipse 70% 60% at 72% 28%, rgba(247, 189, 114, 0.34) 0%, rgba(242, 206, 170, 0.18) 54%, rgba(248, 246, 241, 0) 82%)",
+      "radial-gradient(ellipse 85% 68% at 82% 14%, rgba(247, 176, 92, 0.44) 0%, rgba(242, 198, 152, 0.22) 55%, rgba(248, 246, 241, 0) 86%)",
     beamGradient:
-      "linear-gradient(244deg, rgba(249, 197, 128, 0.42) 0%, rgba(246, 212, 168, 0.15) 58%, rgba(250, 243, 232, 0) 100%)",
+      "linear-gradient(244deg, rgba(249, 188, 108, 0.46) 0%, rgba(246, 206, 156, 0.18) 58%, rgba(250, 243, 232, 0) 100%)",
     beamAngleDeg: 18,
-    baseOpacity: 0.78,
+    baseOpacity: 0.82,
     accentColor: "#B97324",
     isEvening: false,
   },
   twilight: {
     phase: "twilight",
     label: "Twilight",
-    pageBackground: "linear-gradient(180deg, #ECEFF3 0%, #F1F2F1 55%, #F3F2EE 100%)",
+    pageBackground: "linear-gradient(180deg, #DDE3EE 0%, #E8ECF2 48%, #EEEFE9 100%)",
     stageGlow:
-      "radial-gradient(ellipse 72% 60% at 50% 18%, rgba(168, 184, 216, 0.28) 0%, rgba(203, 215, 224, 0.16) 54%, rgba(241, 242, 241, 0) 82%)",
+      "radial-gradient(ellipse 90% 65% at 50% 8%, rgba(146, 168, 212, 0.36) 0%, rgba(190, 205, 224, 0.2) 55%, rgba(236, 240, 245, 0) 86%)",
     beamGradient:
-      "linear-gradient(160deg, rgba(178, 194, 226, 0.32) 0%, rgba(210, 220, 236, 0.12) 58%, rgba(241, 242, 241, 0) 100%)",
+      "linear-gradient(160deg, rgba(160, 180, 222, 0.36) 0%, rgba(198, 212, 236, 0.15) 58%, rgba(236, 240, 245, 0) 100%)",
     beamAngleDeg: 10,
-    baseOpacity: 0.62,
+    baseOpacity: 0.68,
     accentColor: "#5A6B8C",
     isEvening: true,
   },
