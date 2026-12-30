@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Cloud,
   CloudOff,
   Droplets,
@@ -16,7 +15,6 @@ import {
   LogIn,
   Plus,
   Shovel,
-  SlidersHorizontal,
   Sparkles,
   Sprout,
   Stethoscope,
@@ -81,7 +79,6 @@ interface OrchidariumAppProps {
   onReportHubProgress?: (report: GameProgressReport) => void;
 }
 
-const STAGE_ORDER: OrchidLifecycleStage[] = ["leaves", "spike", "bud", "bloom"];
 const STAGE_LABELS: Record<OrchidLifecycleStage, string> = {
   leaves: "Leaves",
   spike: "Spike",
@@ -154,7 +151,6 @@ export function OrchidariumApp({
   const [awaySummary, setAwaySummary] = useState<AwaySummary | null>(null);
   const [discoveryQueue, setDiscoveryQueue] = useState<BloomDiscoveryEvent[]>([]);
   const [showDiagnosis, setShowDiagnosis] = useState(false);
-  const [showVitalsDrawer, setShowVitalsDrawer] = useState(false);
   const [showSwitcherMenu, setShowSwitcherMenu] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState<1 | 2>(1);
   const [syncState, setSyncState] = useState<"local" | "syncing" | "synced" | "offline">(
@@ -617,7 +613,7 @@ export function OrchidariumApp({
       {/* Main Content */}
       <main
         className={`mx-auto flex w-full flex-1 flex-col ${
-          activeTab === "garden" ? "max-w-2xl px-3 pt-2 pb-40" : "max-w-2xl px-4 pt-3 pb-24"
+          activeTab === "garden" ? "max-w-2xl px-3 pt-2 pb-56" : "max-w-2xl px-4 pt-3 pb-24"
         }`}
       >
         {!hydrated ? (
@@ -915,10 +911,10 @@ export function OrchidariumApp({
         )}
       </main>
 
-      {/* Tucked-Away Floating Care Controls (Garden tab only) */}
+      {/* Always-Visible Bottom Vitals & Care Controls Tray (Garden tab only) */}
       {hydrated && activeTab === "garden" && (
-        <div className="pointer-events-none fixed right-0 bottom-16 left-0 z-30 px-3">
-          <div className="pointer-events-auto mx-auto flex max-w-md flex-col items-center gap-2">
+        <div className="pointer-events-none fixed right-0 bottom-[58px] left-0 z-30 px-2.5 pb-1.5">
+          <div className="pointer-events-auto mx-auto flex max-w-lg flex-col items-center gap-1.5">
             {/* Ephemeral Care Toast */}
             {feedback && (
               <div
@@ -935,195 +931,152 @@ export function OrchidariumApp({
               </div>
             )}
 
-            {/* Collapsible Vitals, Lifecycle & Light Drawer */}
-            {showVitalsDrawer && (
-              <div className="animate-notice-in w-full rounded-3xl border border-[#E6E2D8] bg-white/95 p-3.5 shadow-xl backdrop-blur-md">
-                {/* Light Selector */}
-                <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-[#F8F6F1] p-1.5">
-                  <span className="flex items-center gap-1.5 pl-2 text-xs font-medium text-[#52605A]">
-                    <Sun className="h-3.5 w-3.5 text-[#C88A2B]" />
-                    Window Light
-                  </span>
-                  <div className="flex gap-1">
-                    {(["shade", "indirect", "bright"] as LightPosition[]).map((pos) => {
-                      const active = currentPlant.lightPosition === pos;
-                      return (
-                        <button
-                          key={pos}
-                          type="button"
-                          onClick={() => handleCare("light", pos)}
-                          className={`rounded-xl px-2.5 py-1 text-xs font-semibold capitalize transition ${
-                            active
-                              ? lightRel === "ideal"
-                                ? "bg-[#2F5D50] text-white shadow-xs"
-                                : "bg-[#C88A2B] text-white shadow-xs"
-                              : "text-[#52605A] hover:bg-[#EDE9DF]"
-                          }`}
-                        >
-                          {pos}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 4 Vital Meters */}
-                <div className="grid grid-cols-4 gap-2 text-center">
-                  {[
-                    {
-                      label: "Health",
-                      value: Math.round(currentPlant.health),
-                      alert: currentPlant.health < 48,
-                      bar: "bg-[#2F5D50]",
-                    },
-                    {
-                      label: "Moisture",
-                      value: Math.round(currentPlant.moisture),
-                      alert:
-                        currentIssues.includes("thirsty") || currentIssues.includes("overwatered"),
-                      bar: "bg-[#3B8296]",
-                    },
-                    {
-                      label: "Humidity",
-                      value: Math.round(currentPlant.humidity),
-                      alert: currentIssues.includes("low_humidity"),
-                      bar: "bg-[#5B93A4]",
-                    },
-                    {
-                      label: "Nutrients",
-                      value: Math.round(currentPlant.nutrients),
-                      alert: currentIssues.includes("low_nutrients"),
-                      bar: "bg-[#C88A2B]",
-                    },
-                  ].map((stat) => (
-                    <div
-                      key={stat.label}
-                      className={`rounded-xl border px-2 py-1.5 ${
-                        stat.alert
-                          ? "border-[#E9C4B8] bg-[#FDF4F1]"
-                          : "border-[#EEEAE0] bg-[#FCFBF8]"
-                      }`}
-                    >
-                      <div className="text-[10px] font-medium text-[#52605A]">{stat.label}</div>
-                      <div className="font-mono text-xs font-semibold text-[#1C2521]">
-                        {stat.value}%
-                      </div>
-                      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[#E6E2D8]">
-                        <div
-                          className={`h-full rounded-full transition-all duration-300 ${
-                            stat.alert ? "bg-[#C24B36]" : stat.bar
-                          }`}
-                          style={{ width: `${stat.value}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Lifecycle Stepper */}
-                {currentPlant.stage !== "resting" && (
-                  <div className="mt-3 grid grid-cols-4 gap-1.5">
-                    {STAGE_ORDER.map((st, i) => {
-                      const currentIdx = STAGE_ORDER.indexOf(currentPlant.stage);
-                      const fill =
-                        i < currentIdx
-                          ? 100
-                          : i === currentIdx
-                            ? Math.max(12, currentPlant.stageProgress)
-                            : 0;
-                      return (
-                        <div key={st}>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E3DED3]">
-                            <div
-                              className={`h-full rounded-full transition-all duration-500 ${
-                                st === "bloom" ? "bg-[#9E4E86]" : "bg-[#2F5D50]"
-                              }`}
-                              style={{ width: `${fill}%` }}
-                            />
-                          </div>
-                          <div
-                            className={`mt-1 text-center text-[10px] ${
-                              i === currentIdx ? "font-semibold text-[#1C2521]" : "text-[#6B7872]"
-                            }`}
-                          >
-                            {STAGE_LABELS[st]}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Sleek Floating Care Pill Dock */}
-            <div className="flex items-center gap-1 rounded-full border border-[#E2DDD1] bg-white/92 p-1.5 shadow-lg backdrop-blur-md">
-              {(
-                [
-                  { id: "water", label: "Water", icon: Droplets, accent: "text-[#2D6E82]" },
-                  { id: "mist", label: "Mist", icon: Wind, accent: "text-[#427D8F]" },
-                  { id: "feed", label: "Feed", icon: Sparkles, accent: "text-[#B57B1B]" },
-                  { id: "repot", label: "Repot", icon: Shovel, accent: "text-[#7A543E]" },
-                ] as const
-              ).map((btn) => {
-                const Icon = btn.icon;
-                const remMs = getActionCooldownRemainingMs(currentPlant, btn.id, nowMs);
-                const cooling = remMs > 0;
-                const secs = Math.ceil(remMs / 1000);
-                return (
-                  <button
-                    key={btn.id}
-                    type="button"
-                    disabled={cooling}
-                    onClick={() => handleCare(btn.id)}
-                    aria-label={cooling ? `${btn.label} ready in ${secs}s` : btn.label}
-                    className={`flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition active:scale-95 ${
-                      cooling
-                        ? "cursor-not-allowed bg-[#F3F0E8] text-[#8E9893]"
-                        : "bg-[#F8F6F1] text-[#1C2521] hover:bg-[#EAF4EE]"
+            {/* Unified Vitals + Care Controls Panel */}
+            <section
+              aria-label="Orchid vitals and care controls"
+              className="w-full rounded-3xl border border-[#E2DDD1]/90 bg-white/92 p-2.5 shadow-lg backdrop-blur-md"
+            >
+              {/* Always-Visible 4 Vital Meters */}
+              <div className="grid grid-cols-4 gap-1.5 text-center">
+                {[
+                  {
+                    label: "Health",
+                    value: Math.round(currentPlant.health),
+                    alert: currentPlant.health < 48,
+                    bar: "bg-[#2F5D50]",
+                  },
+                  {
+                    label: "Moisture",
+                    value: Math.round(currentPlant.moisture),
+                    alert:
+                      currentIssues.includes("thirsty") || currentIssues.includes("overwatered"),
+                    bar: "bg-[#3B8296]",
+                  },
+                  {
+                    label: "Humidity",
+                    value: Math.round(currentPlant.humidity),
+                    alert: currentIssues.includes("low_humidity"),
+                    bar: "bg-[#5B93A4]",
+                  },
+                  {
+                    label: "Nutrients",
+                    value: Math.round(currentPlant.nutrients),
+                    alert: currentIssues.includes("low_nutrients"),
+                    bar: "bg-[#C88A2B]",
+                  },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className={`rounded-xl border px-1.5 py-1 transition-colors sm:px-2 ${
+                      stat.alert
+                        ? "border-[#E9C4B8] bg-[#FDF4F1]"
+                        : "border-[#EEEAE0] bg-[#FCFBF8]"
                     }`}
                   >
-                    <Icon className={`h-4 w-4 ${cooling ? "text-[#A0AAA4]" : btn.accent}`} />
-                    <span className="hidden sm:inline">{cooling ? `${secs}s` : btn.label}</span>
-                    {cooling && <span className="font-mono text-[10px] sm:hidden">{secs}s</span>}
-                  </button>
-                );
-              })}
+                    <div className="flex flex-col items-center sm:flex-row sm:items-baseline sm:justify-between sm:gap-1">
+                      <span className="text-[10px] leading-tight font-medium text-[#52605A]">
+                        {stat.label}
+                      </span>
+                      <span className="font-mono text-[11px] leading-tight font-semibold text-[#1C2521]">
+                        {stat.value}%
+                      </span>
+                    </div>
+                    <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[#E6E2D8]">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          stat.alert ? "bg-[#C24B36]" : stat.bar
+                        }`}
+                        style={{ width: `${stat.value}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
 
-              <span className="mx-0.5 h-5 w-px bg-[#E6E2D8]" aria-hidden="true" />
+              {/* Care Actions + Check-Up Row */}
+              <div className="mt-2 flex items-center gap-1.5">
+                <div className="grid flex-1 grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      { id: "water", label: "Water", icon: Droplets, accent: "text-[#2D6E82]" },
+                      { id: "mist", label: "Mist", icon: Wind, accent: "text-[#427D8F]" },
+                      { id: "feed", label: "Feed", icon: Sparkles, accent: "text-[#B57B1B]" },
+                      { id: "repot", label: "Repot", icon: Shovel, accent: "text-[#7A543E]" },
+                    ] as const
+                  ).map((btn) => {
+                    const Icon = btn.icon;
+                    const remMs = getActionCooldownRemainingMs(currentPlant, btn.id, nowMs);
+                    const cooling = remMs > 0;
+                    const secs = Math.ceil(remMs / 1000);
+                    return (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        disabled={cooling}
+                        onClick={() => handleCare(btn.id)}
+                        aria-label={cooling ? `${btn.label} ready in ${secs}s` : btn.label}
+                        className={`flex items-center justify-center gap-1 rounded-2xl border px-2 py-2 text-xs font-semibold transition active:scale-95 ${
+                          cooling
+                            ? "cursor-not-allowed border-[#EDE9DF] bg-[#F3F0E8] text-[#8E9893]"
+                            : "border-[#E6E2D8] bg-[#F8F6F1] text-[#1C2521] hover:border-[#C5DBD0] hover:bg-[#EAF4EE]"
+                        }`}
+                      >
+                        <Icon className={`h-3.5 w-3.5 shrink-0 ${cooling ? "text-[#A0AAA4]" : btn.accent}`} />
+                        <span className="truncate">{cooling ? `${secs}s` : btn.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-              <button
-                type="button"
-                onClick={() => setShowVitalsDrawer((v) => !v)}
-                aria-expanded={showVitalsDrawer}
-                aria-label="Toggle vitals and window light"
-                className={`flex items-center gap-1 rounded-full px-2.5 py-2 text-xs font-semibold transition active:scale-95 ${
-                  showVitalsDrawer
-                    ? "bg-[#2F5D50] text-white"
-                    : "bg-[#F8F6F1] text-[#52605A] hover:bg-[#EDE9DF]"
-                }`}
-              >
-                <SlidersHorizontal className="h-4 w-4" />
-                {showVitalsDrawer ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                )}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setShowDiagnosis(true)}
+                  aria-label="Orchid check-up and diagnosis"
+                  title="Orchid check-up"
+                  className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border transition active:scale-95 ${
+                    currentIssues.length > 0
+                      ? "border-[#E9C4B8] bg-[#FDF1EE] text-[#A43C29] hover:bg-[#FCE4DD]"
+                      : "border-[#E6E2D8] bg-[#F8F6F1] text-[#52605A] hover:bg-[#EDE9DF]"
+                  }`}
+                >
+                  <Stethoscope className="h-4 w-4" />
+                  {currentIssues.length > 0 && (
+                    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C24B36] px-1 text-[9px] font-bold text-white">
+                      {currentIssues.length}
+                    </span>
+                  )}
+                </button>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => setShowDiagnosis(true)}
-                aria-label="Orchid check-up and diagnosis"
-                className={`flex items-center justify-center rounded-full p-2 transition active:scale-95 ${
-                  currentIssues.length > 0
-                    ? "bg-[#FDF1EE] text-[#A43C29] hover:bg-[#FCE4DD]"
-                    : "bg-[#F8F6F1] text-[#52605A] hover:bg-[#EDE9DF]"
-                }`}
-              >
-                <Stethoscope className="h-4 w-4" />
-              </button>
-            </div>
+              {/* Compact Always-Visible Window Light Selector */}
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl bg-[#F8F6F1] px-2 py-1">
+                <span className="flex items-center gap-1.5 pl-1 text-[11px] font-medium text-[#52605A]">
+                  <Sun className="h-3.5 w-3.5 text-[#C88A2B]" />
+                  Light
+                </span>
+                <div className="flex gap-1">
+                  {(["shade", "indirect", "bright"] as LightPosition[]).map((pos) => {
+                    const active = currentPlant.lightPosition === pos;
+                    return (
+                      <button
+                        key={pos}
+                        type="button"
+                        onClick={() => handleCare("light", pos)}
+                        className={`rounded-xl px-2.5 py-1 text-[11px] font-semibold capitalize transition active:scale-95 ${
+                          active
+                            ? lightRel === "ideal"
+                              ? "bg-[#2F5D50] text-white shadow-xs"
+                              : "bg-[#C88A2B] text-white shadow-xs"
+                            : "text-[#52605A] hover:bg-[#EDE9DF]"
+                        }`}
+                      >
+                        {pos}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
           </div>
         </div>
       )}
