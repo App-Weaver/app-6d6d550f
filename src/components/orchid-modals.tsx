@@ -3,8 +3,11 @@
 import { useState } from "react";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   HeartHandshake,
+  Lock,
+  Palette,
   RotateCcw,
   Sparkles,
   Sprout,
@@ -13,7 +16,10 @@ import {
 } from "lucide-react";
 import { getBloomColor, getSpecies } from "@/lib/orchid-catalog";
 import {
+  COSMETIC_CATALOG,
   getCosmeticById,
+  getGreenhouseSpotById,
+  type CosmeticCategory,
   type CosmeticItem,
   type GreenhouseSpot,
 } from "@/lib/orchid-session";
@@ -127,7 +133,7 @@ export function AwaySummaryModal({
               <p>
                 <span className="font-semibold text-[#1C2521]">Bloom Portraits:</span>{" "}
                 {summary.newPortraitCount} new portrait card
-                {summary.newPortraitCount > 1 ? "s" : ""} saved in your Studio gallery.
+                {summary.newPortraitCount > 1 ? "s" : ""} saved in your Collection gallery.
               </p>
             ) : null}
             {summary.newCosmeticIds && summary.newCosmeticIds.length > 0 && (
@@ -787,7 +793,7 @@ export function SessionRewardModal({
                 }}
                 className="rounded-xl border border-[#D8D2C5] bg-white px-3.5 py-2.5 text-xs font-medium text-[#3C4A44] transition hover:bg-[#F3EFE6]"
               >
-                Studio
+                Style
               </button>
             </div>
           </>
@@ -829,6 +835,217 @@ export function SessionRewardModal({
             Continue
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+const STYLE_CATEGORY_LABELS: Record<CosmeticCategory, string> = {
+  pot: "Pots",
+  mount: "Mounts",
+  decor: "Garden Decor",
+};
+
+export function StyleOrchidModal({
+  plant,
+  unlockedCosmeticIds,
+  spotDecor,
+  reducedMotion,
+  onEquipPlantCosmetic,
+  onEquipSpotDecor,
+  onClose,
+}: {
+  plant: OrchidPlant;
+  unlockedCosmeticIds: string[];
+  spotDecor: Record<string, string>;
+  reducedMotion: boolean;
+  onEquipPlantCosmetic: (plantId: string, cosmeticId: string) => void;
+  onEquipSpotDecor: (spotId: string, cosmeticId: string) => void;
+  onClose: () => void;
+}) {
+  const [category, setCategory] = useState<CosmeticCategory>("pot");
+  const species = getSpecies(plant.speciesId);
+  const color =
+    plant.stage === "bloom" ? getBloomColor(plant.speciesId, plant.revealedColorId) : null;
+  const unlockedSet = new Set(unlockedCosmeticIds);
+  const items = COSMETIC_CATALOG.filter((item) => item.category === category);
+  const currentSpot = plant.spotId ? getGreenhouseSpotById(plant.spotId) : null;
+
+  const activeId =
+    category === "pot"
+      ? plant.potId ?? "pot-terracotta"
+      : category === "mount"
+        ? plant.mountId ?? "mount-none"
+        : plant.decorId ?? "decor-none";
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="style-orchid-title"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#1C2521]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className={`${reducedMotion ? "" : "animate-notice-in"} flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-[#E6E2D8] bg-[#FCFBF8] shadow-2xl sm:rounded-3xl`}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between gap-2 border-b border-[#EFECE4] px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EAF4EE] text-[#2F5D50]">
+              <Palette className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 id="style-orchid-title" className="text-sm font-semibold text-[#1C2521]">
+                Style {plant.nickname}
+              </h2>
+              <p className="text-[11px] text-[#617068]">
+                Swap earned pots, mounts &amp; decor freely anytime
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close style menu"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E6E2D8] bg-white text-[#52605A] transition hover:bg-[#EDE9DF]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Live Orchid Preview */}
+        <div className="flex items-center justify-center border-b border-[#EFECE4] bg-[#F7F4EC]/70 py-2">
+          <OrchidIllustration
+            silhouette={species.silhouette}
+            stage={plant.stage}
+            stageProgress={plant.stageProgress}
+            health={plant.health}
+            lightPosition={plant.lightPosition}
+            issues={getPlantIssues(plant)}
+            revealedColor={color}
+            reducedMotion={reducedMotion}
+            potId={plant.potId}
+            mountId={plant.mountId}
+            decorId={plant.decorId ?? (plant.spotId ? spotDecor[plant.spotId] : undefined)}
+            facing={plant.facing}
+            size="md"
+          />
+        </div>
+
+        {/* Category Tabs */}
+        <div className="flex gap-1.5 border-b border-[#EFECE4] bg-white/80 px-4 py-2.5">
+          {(["pot", "mount", "decor"] as CosmeticCategory[]).map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategory(cat)}
+              className={`min-h-[38px] flex-1 rounded-full border text-xs font-semibold transition ${
+                category === cat
+                  ? "border-[#2F5D50] bg-[#2F5D50] text-white shadow-xs"
+                  : "border-[#E6E2D8] bg-[#FAF8F4] text-[#4A5B52] hover:border-[#2F5D50]/40"
+              }`}
+            >
+              {STYLE_CATEGORY_LABELS[cat]}
+            </button>
+          ))}
+        </div>
+
+        {/* Items Grid */}
+        <div className="flex-1 overflow-y-auto p-4">
+          <div className="grid grid-cols-2 gap-2.5">
+            {items.map((item) => {
+              const unlocked = unlockedSet.has(item.id);
+              const equipped = activeId === item.id;
+              const onSpot =
+                category === "decor" &&
+                currentSpot &&
+                (spotDecor[currentSpot.id] ?? "decor-none") === item.id;
+
+              if (!unlocked) {
+                return (
+                  <div
+                    key={item.id}
+                    className="flex flex-col justify-between rounded-2xl border border-dashed border-[#D6D1C6] bg-[#F5F2EB]/90 p-3"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <div
+                        aria-hidden="true"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E3DFD5] text-[#7D857F]"
+                      >
+                        <Lock className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-[#526059]">{item.name}</p>
+                        <p className="text-[10px] text-[#7A847E]">Locked</p>
+                      </div>
+                    </div>
+                    <p className="mt-2 rounded-lg bg-white/80 px-2 py-1.5 text-[10px] font-medium text-[#46564D]">
+                      {item.unlockLabel}
+                    </p>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={item.id}
+                  className={`flex flex-col justify-between rounded-2xl border bg-white p-3 transition ${
+                    equipped ? "border-[#2F5D50] ring-1 ring-[#2F5D50]/20" : "border-[#E6E2D8]"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      aria-hidden="true"
+                      className="h-10 w-10 shrink-0 rounded-xl border border-black/5 shadow-inner"
+                      style={{
+                        background: `linear-gradient(135deg, ${item.accentColor} 0%, ${item.primaryColor} 55%, ${item.secondaryColor} 100%)`,
+                      }}
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-[#1C2521]">{item.name}</p>
+                      <p className="line-clamp-2 text-[10px] text-[#617068]">{item.description}</p>
+                    </div>
+                  </div>
+                  <div className="mt-2.5 flex flex-col gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onEquipPlantCosmetic(plant.id, item.id)}
+                      className={`inline-flex min-h-[36px] w-full items-center justify-center gap-1 rounded-xl text-xs font-semibold transition active:scale-[0.98] ${
+                        equipped
+                          ? "bg-[#EAF4EE] text-[#2F5D50]"
+                          : "bg-[#2F5D50] text-white hover:bg-[#254B40]"
+                      }`}
+                    >
+                      {equipped ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" /> Equipped
+                        </>
+                      ) : (
+                        "Apply"
+                      )}
+                    </button>
+                    {category === "decor" && currentSpot && (
+                      <button
+                        type="button"
+                        onClick={() => onEquipSpotDecor(currentSpot.id, item.id)}
+                        className={`inline-flex min-h-[32px] w-full items-center justify-center rounded-xl border text-[10px] font-medium transition ${
+                          onSpot
+                            ? "border-[#2F5D50] bg-[#EAF4EE] text-[#2F5D50]"
+                            : "border-[#E6E2D8] bg-[#FAF8F4] text-[#4A5B52] hover:border-[#2F5D50]"
+                        }`}
+                      >
+                        {onSpot ? `On ${currentSpot.name}` : `Place on ${currentSpot.name}`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </div>
   );

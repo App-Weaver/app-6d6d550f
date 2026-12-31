@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Camera,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Cloud,
@@ -17,7 +16,6 @@ import {
   LogIn,
   Moon,
   Palette,
-  Plus,
   RotateCw,
   Scissors,
   Shovel,
@@ -26,7 +24,6 @@ import {
   Stethoscope,
   Sun,
   Wind,
-  X,
 } from "lucide-react";
 import { SignOutButton } from "@/components/sign-out-button";
 import { CatalogView } from "@/components/catalog-view";
@@ -39,8 +36,8 @@ import {
   CrossPollinateModal,
   DiagnosisModal,
   SessionRewardModal,
+  StyleOrchidModal,
 } from "@/components/orchid-modals";
-import { StudioView } from "@/components/studio-view";
 import { getAmbientLightingTheme, getTimeOfDayPhase } from "@/lib/ambient-lighting";
 import {
   cancelPropagation,
@@ -94,7 +91,7 @@ import {
 
 const LOCAL_STORAGE_KEY = "orchidarium_garden_v1";
 
-type TabId = "garden" | "greenhouse" | "studio" | "catalog" | "collection";
+type TabId = "garden" | "greenhouse" | "catalog" | "collection";
 
 export interface OrchidariumUser {
   id: string;
@@ -189,7 +186,7 @@ export function OrchidariumApp({
   } | null>(null);
   const [showDiagnosis, setShowDiagnosis] = useState(false);
   const [showPollinate, setShowPollinate] = useState(false);
-  const [showSwitcherMenu, setShowSwitcherMenu] = useState(false);
+  const [showStyleModal, setShowStyleModal] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState<1 | 2>(1);
   const [syncState, setSyncState] = useState<"local" | "syncing" | "synced" | "offline">(
     canSyncCloud ? "syncing" : "local",
@@ -408,10 +405,10 @@ export function OrchidariumApp({
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (showSwitcherMenu) {
+      if (showStyleModal) {
         if (e.key === "Escape") {
           e.preventDefault();
-          setShowSwitcherMenu(false);
+          setShowStyleModal(false);
         }
         return;
       }
@@ -428,27 +425,18 @@ export function OrchidariumApp({
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "1") {
         setActiveTab("garden");
-        setShowSwitcherMenu(false);
         return;
       }
       if (e.key === "2") {
         setActiveTab("greenhouse");
-        setShowSwitcherMenu(false);
         return;
       }
       if (e.key === "3") {
-        setActiveTab("studio");
-        setShowSwitcherMenu(false);
+        setActiveTab("catalog");
         return;
       }
       if (e.key === "4") {
-        setActiveTab("catalog");
-        setShowSwitcherMenu(false);
-        return;
-      }
-      if (e.key === "5") {
         setActiveTab("collection");
-        setShowSwitcherMenu(false);
         return;
       }
       if (activeTab !== "garden") return;
@@ -470,8 +458,8 @@ export function OrchidariumApp({
     goPrev,
     showDiagnosis,
     showPollinate,
+    showStyleModal,
     sessionReward,
-    showSwitcherMenu,
   ]);
 
   const handleCare = useCallback(
@@ -615,7 +603,7 @@ export function OrchidariumApp({
       return;
     }
     setGarden(res.garden);
-    showToast("Bloom portrait card saved to your Studio gallery.", "positive");
+    showToast("Bloom portrait card saved to your Collection gallery.", "positive");
     announceSessionRewards(res.newlyUnlockedCosmetics, res.newlyUnlockedSpots);
     persistGarden(res.garden);
   }
@@ -918,17 +906,12 @@ export function OrchidariumApp({
               </div>
             )}
 
-            {/* Top Floating Plant Identity + Tall Conservatory Dropdown */}
-            <div
-              className={`relative flex w-full max-w-lg items-center justify-between gap-2 px-1 ${
-                showSwitcherMenu ? "z-40" : ""
-              }`}
-            >
+            {/* Top Floating Plant Identity (opens Visual Greenhouse) + Style & Status Controls */}
+            <div className="relative flex w-full max-w-lg items-center justify-between gap-2 px-1">
               <button
                 type="button"
-                onClick={() => setShowSwitcherMenu((v) => !v)}
-                aria-expanded={showSwitcherMenu}
-                aria-haspopup="dialog"
+                onClick={() => setActiveTab("greenhouse")}
+                aria-label={`Open Greenhouse to view and arrange all ${garden.orchids.length} orchids`}
                 className="group flex items-center gap-2 rounded-2xl border border-[#E6E2D8]/80 bg-white/80 py-1 pr-3 pl-1.5 text-left shadow-xs backdrop-blur-xs transition hover:bg-white active:scale-[0.98]"
               >
                 <OrchidIllustration
@@ -939,19 +922,20 @@ export function OrchidariumApp({
                   lightPosition={currentPlant.lightPosition}
                   issues={currentIssues}
                   revealedColor={revealedColor}
+                  potId={currentPlant.potId}
+                  mountId={currentPlant.mountId}
                   reducedMotion
                   size="xs"
                 />
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1">
-                    <span className="max-w-[150px] truncate text-sm font-semibold text-[#1C2521]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="max-w-[130px] truncate text-sm font-semibold text-[#1C2521]">
                       {currentPlant.nickname}
                     </span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 text-[#52605A] transition-transform ${
-                        showSwitcherMenu ? "rotate-180" : ""
-                      }`}
-                    />
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-[#EDF6F1] px-1.5 py-0.5 text-[10px] font-semibold text-[#2F5D50]">
+                      <Lamp className="h-2.5 w-2.5" />
+                      Greenhouse
+                    </span>
                   </div>
                   <p className="text-[11px] text-[#52605A]">
                     {currentSpecies.name}
@@ -965,18 +949,27 @@ export function OrchidariumApp({
               </button>
 
               <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowStyleModal(true)}
+                  aria-label={`Style ${currentPlant.nickname} with pots, mounts, or garden decor`}
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#CBE0D6] bg-white/90 px-2.5 py-1 text-xs font-semibold text-[#265244] shadow-xs backdrop-blur-xs transition hover:bg-[#EAF5EF] active:scale-95"
+                >
+                  <Palette className="h-3.5 w-3.5" />
+                  Style
+                </button>
                 {currentPlant.stage === "bloom" && bloomingOrchids.length >= 2 && (
                   <button
                     type="button"
                     onClick={() => setShowPollinate(true)}
-                    className="animate-notice-in inline-flex items-center gap-1 rounded-full border border-[#DEC2D5] bg-[#F8EDF4]/95 px-2.5 py-1.5 text-xs font-semibold text-[#7D3A69] shadow-xs backdrop-blur-xs transition hover:bg-[#F3E2EE] active:scale-95"
+                    className="animate-notice-in inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#DEC2D5] bg-[#F8EDF4]/95 px-2.5 py-1 text-xs font-semibold text-[#7D3A69] shadow-xs backdrop-blur-xs transition hover:bg-[#F3E2EE] active:scale-95"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     Pollinate
                   </button>
                 )}
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-xs backdrop-blur-xs ${badgeClasses(
+                  className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold shadow-xs backdrop-blur-xs sm:inline-flex ${badgeClasses(
                     currentBadge.tone,
                   )}`}
                 >
@@ -984,122 +977,6 @@ export function OrchidariumApp({
                   {currentBadge.label}
                 </span>
               </div>
-
-              {/* Tall Floating Conservatory Dropdown */}
-              {showSwitcherMenu && (
-                <>
-                  <div
-                    aria-hidden="true"
-                    onClick={() => setShowSwitcherMenu(false)}
-                    className="fixed inset-0 z-30 bg-[#1C2521]/20 backdrop-blur-[1px]"
-                  />
-                  <div
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label="Your Conservatory"
-                    className="animate-notice-in absolute top-full right-0 left-0 z-40 mt-2 flex max-h-[calc(100dvh-9rem)] flex-col overflow-hidden rounded-3xl border border-[#E6E2D8] bg-white/97 shadow-2xl backdrop-blur-md"
-                  >
-                    <div className="flex items-center justify-between gap-2 border-b border-[#EFECE4] px-4 py-3">
-                      <span className="text-xs font-semibold tracking-wide text-[#52605A] uppercase">
-                        Your Conservatory ({garden.orchids.length}/{MAX_GARDEN_ORCHIDS})
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        {bloomingOrchids.length >= 2 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowSwitcherMenu(false);
-                              setShowPollinate(true);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#F8EDF4] px-2.5 py-1 text-xs font-semibold text-[#7D3A69] transition hover:bg-[#F2DFEC] active:scale-95"
-                          >
-                            <Sparkles className="h-3 w-3" />
-                            Pollinate
-                          </button>
-                        )}
-                        {garden.orchids.length < MAX_GARDEN_ORCHIDS && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowSwitcherMenu(false);
-                              setActiveTab("catalog");
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#EDF6F1] px-2.5 py-1 text-xs font-semibold text-[#2F5D50] transition hover:bg-[#DFEFE6] active:scale-95"
-                          >
-                            <Plus className="h-3 w-3" />
-                            Add
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setShowSwitcherMenu(false)}
-                          aria-label="Close conservatory menu"
-                          className="flex h-7 w-7 items-center justify-center rounded-full border border-[#E6E2D8] bg-[#F8F6F1] text-[#52605A] transition hover:bg-[#EDE9DF] hover:text-[#1C2521] active:scale-95"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex-1 overflow-y-auto p-3">
-                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                        {garden.orchids.map((plant, idx) => {
-                          const sp = getSpecies(plant.speciesId);
-                          const badge = getPlantStatusBadge(plant);
-                          const pIssues = getPlantIssues(plant);
-                          const pColor =
-                            plant.stage === "bloom"
-                              ? getBloomColor(plant.speciesId, plant.revealedColorId)
-                              : null;
-                          const selected = idx === safeIndex;
-
-                          return (
-                            <button
-                              key={plant.id}
-                              type="button"
-                              onClick={() => {
-                                setSelectedIndex(idx);
-                                setShowSwitcherMenu(false);
-                                setFeedback(null);
-                              }}
-                              className={`flex flex-col items-center rounded-2xl border p-2.5 text-center transition active:scale-[0.98] ${
-                                selected
-                                  ? "border-[#2F5D50] bg-[#EDF6F1] shadow-xs"
-                                  : "border-[#EAE6DD] bg-[#FCFBF8] hover:border-[#C6D8CF] hover:bg-white"
-                              }`}
-                            >
-                              <OrchidIllustration
-                                silhouette={sp.silhouette}
-                                stage={plant.stage}
-                                stageProgress={plant.stageProgress}
-                                health={plant.health}
-                                lightPosition={plant.lightPosition}
-                                issues={pIssues}
-                                revealedColor={pColor}
-                                reducedMotion
-                                size="sm"
-                              />
-                              <span className="mt-1 w-full truncate text-xs font-semibold text-[#1C2521]">
-                                {plant.nickname}
-                              </span>
-                              <span className="w-full truncate text-[10px] text-[#6B7872]">
-                                {sp.name}
-                                {plant.isSeedling ? " · Seedling" : ""}
-                              </span>
-                              <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#52605A]">
-                                <span
-                                  className={`h-1.5 w-1.5 rounded-full ${dotColor(badge.tone)}`}
-                                />
-                                {badge.label}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </>
-              )}
             </div>
 
             {/* HERO ORCHID ARTWORK STAGE — Open, sunlit, unboxed, finger-tracking carousel */}
@@ -1250,6 +1127,7 @@ export function OrchidariumApp({
         ) : activeTab === "greenhouse" ? (
           <GreenhouseView
             garden={garden}
+            bloomingCount={bloomingOrchids.length}
             onPlaceOrchid={handlePlaceOrchid}
             onStartPropagation={handleStartPropagation}
             onCarePropagation={handleCarePropagation}
@@ -1260,14 +1138,8 @@ export function OrchidariumApp({
               if (idx >= 0) setSelectedIndex(idx);
               setActiveTab("garden");
             }}
-          />
-        ) : activeTab === "studio" ? (
-          <StudioView
-            garden={garden}
-            activeOrchidId={currentPlant.id}
-            onEquipPlantCosmetic={handleEquipPlantCosmetic}
-            onEquipSpotDecor={handleEquipSpotDecor}
-            onCreatePortrait={handleCreatePortrait}
+            onAddOrchid={() => setActiveTab("catalog")}
+            onOpenPollinate={() => setShowPollinate(true)}
           />
         ) : activeTab === "catalog" ? (
           <CatalogView
@@ -1280,6 +1152,7 @@ export function OrchidariumApp({
             garden={garden}
             reducedMotion={garden.reducedMotion}
             onQuickAdopt={(speciesId) => handleAdopt(speciesId)}
+            onCreatePortrait={handleCreatePortrait}
           />
         )}
       </main>
@@ -1498,12 +1371,11 @@ export function OrchidariumApp({
         aria-label="Primary"
         className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E6E2D8]/90 bg-[#FCFBF8]/95 backdrop-blur-md"
       >
-        <div className="mx-auto grid max-w-xl grid-cols-5 px-1.5 py-1.5">
+        <div className="mx-auto grid max-w-xl grid-cols-4 px-2 py-1.5">
           {(
             [
               { id: "garden", label: "Garden", icon: Sprout },
               { id: "greenhouse", label: "Greenhouse", icon: Lamp },
-              { id: "studio", label: "Studio", icon: Palette },
               { id: "catalog", label: "Catalog", icon: Leaf },
               { id: "collection", label: "Collection", icon: BookOpen },
             ] as const
@@ -1516,7 +1388,6 @@ export function OrchidariumApp({
                 type="button"
                 onClick={() => {
                   setActiveTab(tab.id);
-                  setShowSwitcherMenu(false);
                 }}
                 className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition ${
                   active ? "bg-[#EAF4EE] text-[#2F5D50]" : "text-[#52605A] hover:text-[#1C2521]"
@@ -1571,6 +1442,20 @@ export function OrchidariumApp({
         />
       )}
 
+      {showStyleModal && (
+        <StyleOrchidModal
+          plant={currentPlant}
+          unlockedCosmeticIds={
+            garden.unlockedCosmeticIds ?? ["pot-terracotta", "mount-none", "decor-none"]
+          }
+          spotDecor={garden.spotDecor ?? {}}
+          reducedMotion={garden.reducedMotion}
+          onEquipPlantCosmetic={handleEquipPlantCosmetic}
+          onEquipSpotDecor={handleEquipSpotDecor}
+          onClose={() => setShowStyleModal(false)}
+        />
+      )}
+
       {sessionReward && !awaySummary && !activeDiscovery && (
         <SessionRewardModal
           title={sessionReward.title}
@@ -1582,7 +1467,10 @@ export function OrchidariumApp({
           onApplyCosmetic={(cosmeticId) =>
             handleEquipPlantCosmetic(currentPlant.id, cosmeticId)
           }
-          onOpenStudio={() => setActiveTab("studio")}
+          onOpenStudio={() => {
+            setActiveTab("garden");
+            setShowStyleModal(true);
+          }}
           onOpenGreenhouse={() => setActiveTab("greenhouse")}
           onClose={() => setSessionReward(null)}
         />

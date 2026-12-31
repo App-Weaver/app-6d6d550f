@@ -1,9 +1,11 @@
 "use client";
 
-import { Award, CheckCircle2, Lock, Plus } from "lucide-react";
+import { useState } from "react";
+import { Award, Camera, CheckCircle2, Lock, Plus, Sparkles } from "lucide-react";
 import {
   getBloomColor,
   getNextLockedSpecies,
+  getSpecies,
   getUnlockedSpeciesIds,
   ORCHID_SPECIES,
   TOTAL_BLOOM_VARIANTS,
@@ -15,13 +17,28 @@ interface CollectionViewProps {
   garden: GardenState;
   reducedMotion?: boolean;
   onQuickAdopt: (speciesId: string) => void;
+  onCreatePortrait?: (plantId: string) => void;
+}
+
+function formatPortraitDate(ts: number): string {
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }).format(new Date(ts));
+  } catch {
+    return "Discovered";
+  }
 }
 
 export function CollectionView({
   garden,
   reducedMotion = false,
   onQuickAdopt,
+  onCreatePortrait,
 }: CollectionViewProps) {
+  const [subTab, setSubTab] = useState<"species" | "portraits">("species");
   const unlockedIds = new Set(getUnlockedSpeciesIds(garden.totalBlooms));
   const discoveredTotal = Object.values(garden.discoveredVariants).reduce(
     (sum, list) => sum + list.length,
@@ -30,9 +47,149 @@ export function CollectionView({
   const completionPct = Math.round((discoveredTotal / TOTAL_BLOOM_VARIANTS) * 100);
   const nextLocked = getNextLockedSpecies(garden.totalBlooms);
   const isFull = garden.orchids.length >= MAX_GARDEN_ORCHIDS;
+  const portraits = garden.portraits ?? [];
+  const bloomingOrchids = garden.orchids.filter(
+    (o) => o.stage === "bloom" && Boolean(o.revealedColorId),
+  );
 
   return (
     <div className="space-y-4 pb-6">
+      {/* Species / Bloom Portraits Toggle */}
+      <div className="flex items-center justify-between gap-2">
+        <div
+          role="tablist"
+          aria-label="Collection sections"
+          className="inline-flex rounded-full border border-[#E6E2D8] bg-white/90 p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === "species"}
+            onClick={() => setSubTab("species")}
+            className={`min-h-[36px] rounded-full px-3.5 text-xs font-semibold transition ${
+              subTab === "species"
+                ? "bg-[#2F5D50] text-white shadow-xs"
+                : "text-[#4A5B52] hover:text-[#1C2521]"
+            }`}
+          >
+            Species &amp; Colors
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === "portraits"}
+            onClick={() => setSubTab("portraits")}
+            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition ${
+              subTab === "portraits"
+                ? "bg-[#2F5D50] text-white shadow-xs"
+                : "text-[#4A5B52] hover:text-[#1C2521]"
+            }`}
+          >
+            <Camera className="h-3.5 w-3.5" />
+            Portraits ({portraits.length})
+          </button>
+        </div>
+      </div>
+
+      {subTab === "portraits" ? (
+        <div className="space-y-4">
+          {onCreatePortrait && (
+            <div className="rounded-2xl border border-[#E6E2D8] bg-white/95 p-4 shadow-xs">
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#1C2521]">
+                <Sparkles className="h-4 w-4 text-[#C98A2E]" />
+                Capture a Bloom Portrait
+              </h3>
+              {bloomingOrchids.length === 0 ? (
+                <p className="mt-1 text-xs text-[#617068]">
+                  Whenever one of your orchids opens into bloom, save a close-up portrait card here
+                  or right from the garden stage.
+                </p>
+              ) : (
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {bloomingOrchids.map((plant) => {
+                    const sp = getSpecies(plant.speciesId);
+                    const col = plant.revealedColorId
+                      ? getBloomColor(plant.speciesId, plant.revealedColorId)
+                      : null;
+                    return (
+                      <button
+                        key={plant.id}
+                        type="button"
+                        onClick={() => onCreatePortrait(plant.id)}
+                        className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#2F5D50] px-3.5 text-xs font-semibold text-white transition hover:bg-[#254B40] active:scale-[0.98]"
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                        Portrait of {plant.nickname} ({col?.name ?? sp.commonName})
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {portraits.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-[#D8D3C8] bg-white/80 p-8 text-center">
+              <p className="text-sm font-medium text-[#3C4B43]">Your portrait gallery is ready</p>
+              <p className="mt-1 text-xs text-[#617068]">
+                Create close-up botanical cards from your blooming orchids to keep a lasting record
+                of every bloom color and discovery date.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {portraits.map((card) => {
+                const sp = getSpecies(card.speciesId);
+                const col = getBloomColor(card.speciesId, card.colorId) ?? sp.colors[0];
+                return (
+                  <article
+                    key={card.id}
+                    className="overflow-hidden rounded-3xl border border-[#E6E2D8] bg-white/95 shadow-xs"
+                  >
+                    <div
+                      className="flex items-center justify-center py-4"
+                      style={{
+                        background: `radial-gradient(circle at 50% 35%, ${col.petal}33 0%, #FAF8F3 72%)`,
+                      }}
+                    >
+                      <OrchidIllustration
+                        silhouette={sp.silhouette}
+                        stage="bloom"
+                        stageProgress={100}
+                        health={100}
+                        lightPosition={sp.idealLight}
+                        issues={[]}
+                        revealedColor={col}
+                        reducedMotion={reducedMotion}
+                        potId={card.potId}
+                        mountId={card.mountId}
+                        size="md"
+                      />
+                    </div>
+                    <div className="border-t border-[#EFECE4] px-4 py-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="truncate text-sm font-semibold text-[#1C2521]">
+                          {card.plantNickname}
+                        </h4>
+                        <span className="shrink-0 rounded-full bg-[#EEF4F0] px-2.5 py-0.5 text-[10px] font-medium text-[#2C5E4F]">
+                          {col.name}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-[#526059]">
+                        {sp.commonName} · <span className="italic">{sp.name}</span>
+                      </p>
+                      <p className="mt-1.5 text-[11px] text-[#7A847E]">
+                        Discovered {formatPortraitDate(card.discoveredAt)}
+                      </p>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
       {/* Overall Conservatory Progress */}
       <div className="rounded-3xl border border-[#E6E2D8] bg-white p-5 shadow-xs">
         <div className="flex items-start justify-between gap-3">
@@ -194,6 +351,8 @@ export function CollectionView({
           );
         })}
       </div>
+        </>
+      )}
     </div>
   );
 }
