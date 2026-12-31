@@ -13,6 +13,11 @@ import {
 } from "lucide-react";
 import { getBloomColor, getSpecies } from "@/lib/orchid-catalog";
 import {
+  getCosmeticById,
+  type CosmeticItem,
+  type GreenhouseSpot,
+} from "@/lib/orchid-session";
+import {
   diagnoseOrchid,
   getPlantIssues,
   getPollinationCooldownRemainingMs,
@@ -102,6 +107,40 @@ export function AwaySummaryModal({
             );
           })}
         </ul>
+
+        {/* Session updates: propagation progress, new portraits, earned cosmetics */}
+        {((summary.propagationNotes && summary.propagationNotes.length > 0) ||
+          (summary.newPortraitCount && summary.newPortraitCount > 0) ||
+          (summary.newCosmeticIds && summary.newCosmeticIds.length > 0)) && (
+          <div className="mt-3 space-y-2 rounded-2xl border border-[#DCE8E1] bg-[#F2F8F5] p-3 text-xs text-[#264C41]">
+            {summary.propagationNotes && summary.propagationNotes.length > 0 && (
+              <div>
+                <p className="font-semibold text-[#1C2521]">Propagation Bench</p>
+                <ul className="mt-0.5 space-y-0.5 text-[#3C4A44]">
+                  {summary.propagationNotes.map((note, idx) => (
+                    <li key={idx}>{note}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {summary.newPortraitCount && summary.newPortraitCount > 0 ? (
+              <p>
+                <span className="font-semibold text-[#1C2521]">Bloom Portraits:</span>{" "}
+                {summary.newPortraitCount} new portrait card
+                {summary.newPortraitCount > 1 ? "s" : ""} saved in your Studio gallery.
+              </p>
+            ) : null}
+            {summary.newCosmeticIds && summary.newCosmeticIds.length > 0 && (
+              <p>
+                <span className="font-semibold text-[#1C2521]">Cosmetics Earned:</span>{" "}
+                {summary.newCosmeticIds
+                  .map((id) => getCosmeticById(id)?.name)
+                  .filter(Boolean)
+                  .join(", ")}
+              </p>
+            )}
+          </div>
+        )}
 
         <button
           type="button"
@@ -654,6 +693,142 @@ export function CrossPollinateModal({
             Plant Seedling
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+export function SessionRewardModal({
+  title,
+  subtitle,
+  cosmetic,
+  spot,
+  previewPlant,
+  reducedMotion,
+  onApplyCosmetic,
+  onOpenStudio,
+  onOpenGreenhouse,
+  onClose,
+}: {
+  title: string;
+  subtitle: string;
+  cosmetic?: CosmeticItem | null;
+  spot?: GreenhouseSpot | null;
+  previewPlant: OrchidPlant;
+  reducedMotion: boolean;
+  onApplyCosmetic?: (cosmeticId: string) => void;
+  onOpenStudio?: () => void;
+  onOpenGreenhouse?: () => void;
+  onClose: () => void;
+}) {
+  const species = getSpecies(previewPlant.speciesId);
+  const color =
+    previewPlant.stage === "bloom"
+      ? getBloomColor(previewPlant.speciesId, previewPlant.revealedColorId)
+      : null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="session-reward-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C2521]/45 p-4 backdrop-blur-[2px]"
+    >
+      <div
+        className={`${reducedMotion ? "" : "animate-notice-in"} w-full max-w-sm rounded-3xl border border-[#E6E2D8] bg-[#FCFBF8] p-5 text-center shadow-xl`}
+      >
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF5EF] px-3 py-1 text-xs font-semibold text-[#265244]">
+          <Sparkles className="h-3.5 w-3.5" />
+          {title}
+        </span>
+
+        {cosmetic ? (
+          <>
+            <h2 id="session-reward-title" className="mt-2 text-lg font-semibold text-[#1C2521]">
+              {cosmetic.name}
+            </h2>
+            <p className="mt-1 text-xs text-[#52605A]">{subtitle}</p>
+            <div className="my-3 flex justify-center rounded-2xl border border-[#EFECE4] bg-[#F8F6F1] py-2">
+              <OrchidIllustration
+                silhouette={species.silhouette}
+                stage={previewPlant.stage}
+                stageProgress={previewPlant.stageProgress}
+                health={previewPlant.health}
+                lightPosition={previewPlant.lightPosition}
+                issues={getPlantIssues(previewPlant)}
+                revealedColor={color}
+                reducedMotion={reducedMotion}
+                potId={cosmetic.category === "pot" ? cosmetic.id : previewPlant.potId}
+                mountId={cosmetic.category === "mount" ? cosmetic.id : previewPlant.mountId}
+                decorId={cosmetic.category === "decor" ? cosmetic.id : previewPlant.decorId}
+                facing={previewPlant.facing}
+                size="md"
+              />
+            </div>
+            <p className="text-[11px] text-[#617068]">{cosmetic.description}</p>
+            <div className="mt-4 flex gap-2">
+              {onApplyCosmetic && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onApplyCosmetic(cosmetic.id);
+                    onClose();
+                  }}
+                  className="flex-1 rounded-xl bg-[#2F5D50] px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-[#264C41]"
+                >
+                  Apply to {previewPlant.nickname}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenStudio?.();
+                }}
+                className="rounded-xl border border-[#D8D2C5] bg-white px-3.5 py-2.5 text-xs font-medium text-[#3C4A44] transition hover:bg-[#F3EFE6]"
+              >
+                Studio
+              </button>
+            </div>
+          </>
+        ) : spot ? (
+          <>
+            <h2 id="session-reward-title" className="mt-2 text-lg font-semibold text-[#1C2521]">
+              {spot.name}
+            </h2>
+            <p className="mt-1 text-xs text-[#52605A]">{subtitle}</p>
+            <p className="mt-3 rounded-2xl border border-[#EFECE4] bg-[#F8F6F1] px-3.5 py-3 text-xs text-[#3C4A44]">
+              {spot.description}
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenGreenhouse?.();
+                }}
+                className="flex-1 rounded-xl bg-[#2F5D50] px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-[#264C41]"
+              >
+                Open Greenhouse
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-[#D8D2C5] bg-white px-3.5 py-2.5 text-xs font-medium text-[#3C4A44] transition hover:bg-[#F3EFE6]"
+              >
+                Done
+              </button>
+            </div>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-4 w-full rounded-xl bg-[#2F5D50] px-4 py-2.5 text-sm font-semibold text-white"
+          >
+            Continue
+          </button>
+        )}
       </div>
     </div>
   );

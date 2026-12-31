@@ -7,6 +7,17 @@ import {
   type OrchidLifecycleStage,
   type OrchidSpecies,
 } from "./orchid-catalog";
+import {
+  advancePropagations,
+  getMetricsFromGarden,
+  getUnlockedCosmeticIds,
+  getUnlockedSpotIds,
+  sanitizeSessionGardenFields,
+  sanitizeSessionPlantFields,
+  type BloomPortraitCard,
+  type PropagationCutting,
+  type TidyUpActionType,
+} from "./orchid-session";
 
 export type CareActionType = "water" | "mist" | "feed" | "repot" | "light";
 
@@ -47,6 +58,13 @@ export interface OrchidPlant {
   parentNames?: [string, string];
   parentSpeciesIds?: [string, string];
   lastPollinatedAt?: number;
+  tidyAvailable?: TidyUpActionType[];
+  facing?: 1 | -1;
+  potId?: string;
+  mountId?: string;
+  decorId?: string;
+  spotId?: string;
+  bloomStartedAt?: number;
 }
 
 export interface BloomDiscoveryEvent {
@@ -71,6 +89,9 @@ export interface AwaySummary {
   elapsedLabel: string;
   changes: AwayPlantChange[];
   discoveries: BloomDiscoveryEvent[];
+  propagationNotes?: string[];
+  newPortraitCount?: number;
+  newCosmeticIds?: string[];
 }
 
 export interface GardenState {
@@ -84,6 +105,14 @@ export interface GardenState {
   reducedMotion: boolean;
   lastVisitAt: number;
   updatedAt: number;
+  propagations?: PropagationCutting[];
+  portraits?: BloomPortraitCard[];
+  unlockedCosmeticIds?: string[];
+  unlockedSpotIds?: string[];
+  totalTidyUps?: number;
+  totalPropagationsCompleted?: number;
+  totalPortraitsCreated?: number;
+  spotDecor?: Record<string, string>;
 }
 
 export interface CareActionResult {
@@ -424,7 +453,7 @@ export function createInitialGardenState(now = Date.now()): GardenState {
     starter: true,
   });
 
-  return {
+  const base: GardenState = {
     version: 1,
     orchids: [starter],
     discoveredVariants: {},
@@ -434,7 +463,17 @@ export function createInitialGardenState(now = Date.now()): GardenState {
     reducedMotion: false,
     lastVisitAt: now,
     updatedAt: now,
+    propagations: [],
+    portraits: [],
+    totalTidyUps: 0,
+    totalPropagationsCompleted: 0,
+    totalPortraitsCreated: 0,
+    spotDecor: {},
   };
+  const metrics = getMetricsFromGarden(base);
+  base.unlockedCosmeticIds = getUnlockedCosmeticIds(metrics);
+  base.unlockedSpotIds = getUnlockedSpotIds(metrics);
+  return base;
 }
 
 export function formatElapsedTime(ms: number): string {
@@ -463,6 +502,7 @@ function recordBloomDiscovery(
   const colorId = plant.revealedColorId ?? plant.hiddenColorId;
   plant.revealedColorId = colorId;
   plant.bloomCount += 1;
+  plant.bloomStartedAt = now;
 
   const existing = garden.discoveredVariants[plant.speciesId] ?? [];
   const isNewColor = !existing.includes(colorId);
@@ -671,16 +711,41 @@ export function simulateGardenToNow(
     plant.lastSimulatedAt = now;
   }
 
+  const previousVisitAt = garden.lastVisitAt || now;
+  const { propagations, notes: propagationNotes } = advancePropagations(
+    garden.propagations ?? [],
+    now,
+    shouldSummarize,
+  );
+  garden.propagations = propagations;
+
+  const metrics = getMetricsFromGarden(garden);
+  const prevCosmetics = new Set(garden.unlockedCosmeticIds ?? []);
+  const nextCosmetics = getUnlockedCosmeticIds(metrics);
+  const newCosmeticIds = nextCosmetics.filter((id) => !prevCosmetics.has(id));
+  garden.unlockedCosmeticIds = nextCosmetics;
+  garden.unlockedSpotIds = getUnlockedSpotIds(metrics);
+
+  const newPortraitCount = (garden.portraits ?? []).filter(
+    (p) => p.createdAt > previousVisitAt,
+  ).length;
+
   garden.lastVisitAt = now;
   garden.updatedAt = now;
 
+  const hasSessionNews =
+    propagationNotes.length > 0 || newCosmeticIds.length > 0 || newPortraitCount > 0;
+
   const awaySummary: AwaySummary | null =
-    shouldSummarize && awayChanges.length > 0
+    shouldSummarize && (awayChanges.length > 0 || hasSessionNews)
       ? {
           elapsedMs: elapsedSinceVisit,
           elapsedLabel: formatElapsedTime(elapsedSinceVisit),
           changes: awayChanges,
           discoveries,
+          propagationNotes,
+          newPortraitCount,
+          newCosmeticIds,
         }
       : null;
 
@@ -844,6 +909,13 @@ export function applyCareAction(
         }
       }
     }
+  }
+
+  if (action === "water" || action === "mist" || action === "feed") {
+    plant.tidyAvailable = ["wipe_leaves", "trim_spent", "turn_light"];
+  }
+  if (action === "light") {
+    plant.spotId = undefined;
   }
 
   plant.cooldowns[action] = now + CARE_COOLDOWN_MS[action];
@@ -1126,6 +1198,7 @@ export function sanitizeGardenState(raw: unknown, now = Date.now()): GardenState
             ...(typeof o.lastPollinatedAt === "number"
               ? { lastPollinatedAt: o.lastPollinatedAt }
               : {}),
+            ...sanitizeSessionPlantFields(o),
           };
         })
     : [];
@@ -1144,7 +1217,7 @@ export function sanitizeGardenState(raw: unknown, now = Date.now()): GardenState
     }
   }
 
-  return {
+  const sanitizedBase: GardenState = {
     version: 1,
     orchids: orchids.length > 0 ? orchids : createInitialGardenState(now).orchids,
     discoveredVariants,
@@ -1155,4 +1228,6 @@ export function sanitizeGardenState(raw: unknown, now = Date.now()): GardenState
     lastVisitAt: typeof obj.lastVisitAt === "number" ? obj.lastVisitAt : now,
     updatedAt: typeof obj.updatedAt === "number" ? obj.updatedAt : now,
   };
+
+  return { ...sanitizedBase, ...sanitizeSessionGardenFields(obj, sanitizedBase) };
 }

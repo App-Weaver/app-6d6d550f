@@ -1,11 +1,13 @@
 "use client";
 
+import { useId } from "react";
 import type {
   BloomColorVariant,
   LightPosition,
   OrchidLifecycleStage,
   OrchidSilhouette,
 } from "@/lib/orchid-catalog";
+import { getCosmeticById, type TidyUpActionType } from "@/lib/orchid-session";
 import type { CareActionType, PlantIssueId } from "@/lib/orchid-sim";
 
 interface OrchidIllustrationProps {
@@ -16,10 +18,14 @@ interface OrchidIllustrationProps {
   lightPosition: LightPosition;
   issues: PlantIssueId[];
   revealedColor: BloomColorVariant | null;
-  activeEffect?: CareActionType | null;
+  activeEffect?: CareActionType | TidyUpActionType | null;
   reducedMotion?: boolean;
   locked?: boolean;
   size?: "xs" | "sm" | "md" | "lg" | "hero";
+  potId?: string;
+  mountId?: string;
+  decorId?: string;
+  facing?: 1 | -1;
 }
 
 function FlowerHead({
@@ -227,7 +233,17 @@ export function OrchidIllustration({
   reducedMotion = false,
   locked = false,
   size = "hero",
+  potId,
+  mountId,
+  decorId,
+  facing = 1,
 }: OrchidIllustrationProps) {
+  const uid = useId().replace(/:/g, "");
+  const potCosmetic = !locked ? getCosmeticById(potId) : null;
+  const potPrimary = potCosmetic?.category === "pot" ? potCosmetic.primaryColor : "#C97E5D";
+  const potSecondary = potCosmetic?.category === "pot" ? potCosmetic.secondaryColor : "#965438";
+  const potAccent = potCosmetic?.category === "pot" ? potCosmetic.accentColor : "#E8A789";
+
   const isThirsty = !locked && issues.includes("thirsty");
   const isOverwatered = !locked && issues.includes("overwatered");
   const isSunstressed = !locked && issues.includes("too_bright");
@@ -309,7 +325,7 @@ export function OrchidIllustration({
         aria-label={`${locked ? "Locked " : ""}${silhouette} orchid in ${stage} stage`}
       >
         <defs>
-          <radialGradient id={`sunGlow-${size}`} cx="50%" cy="22%" r="68%">
+          <radialGradient id={`sunGlow-${uid}`} cx="50%" cy="22%" r="68%">
             <stop
               offset="0%"
               stopColor={
@@ -327,19 +343,48 @@ export function OrchidIllustration({
             />
             <stop offset="100%" stopColor="#F8F6F1" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id={`potGrad-${locked ? "l" : "u"}`} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor={locked ? "#D4CFC4" : "#CF8665"} />
-            <stop offset="46%" stopColor={locked ? "#C4BFB4" : "#B86B4B"} />
-            <stop offset="100%" stopColor={locked ? "#B2ADA2" : "#8F4D32"} />
+          <linearGradient id={`potGrad-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor={locked ? "#D4CFC4" : potAccent} />
+            <stop offset="46%" stopColor={locked ? "#C4BFB4" : potPrimary} />
+            <stop offset="100%" stopColor={locked ? "#B2ADA2" : potSecondary} />
           </linearGradient>
-          <linearGradient id={`potRim-${locked ? "l" : "u"}`} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor={locked ? "#DDD8CD" : "#DD997A"} />
-            <stop offset="100%" stopColor={locked ? "#BCB7AC" : "#A25B3D"} />
+          <linearGradient id={`potRim-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor={locked ? "#DDD8CD" : potAccent} />
+            <stop offset="100%" stopColor={locked ? "#BCB7AC" : potSecondary} />
           </linearGradient>
         </defs>
 
         {/* Ambient conservatory light halo */}
-        {!isMini && <circle cx="110" cy="106" r="102" fill={`url(#sunGlow-${size})`} />}
+        {!isMini && <circle cx="110" cy="106" r="102" fill={`url(#sunGlow-${uid})`} />}
+
+        {/* Optional Mount behind/under pot */}
+        {!isMini && !locked && mountId === "mount-cedar" && (
+          <g>
+            <rect x="64" y="128" width="92" height="100" rx="10" fill="#8C5D3B" opacity="0.22" />
+            <rect x="68" y="132" width="84" height="92" rx="8" fill="#A6744F" stroke="#7A4F30" strokeWidth="1.4" opacity="0.45" />
+          </g>
+        )}
+        {!isMini && !locked && mountId === "mount-brass" && (
+          <g stroke="#B8934A" strokeWidth="2.4" fill="none" opacity="0.82">
+            <line x1="76" y1="205" x2="70" y2="231" strokeLinecap="round" />
+            <line x1="144" y1="205" x2="150" y2="231" strokeLinecap="round" />
+            <ellipse cx="110" cy="204" rx="44" ry="8" />
+          </g>
+        )}
+        {!isMini && !locked && mountId === "mount-basket" && (
+          <g stroke="#9F764D" strokeWidth="1.8" fill="none" opacity="0.72">
+            <line x1="78" y1="176" x2="54" y2="42" strokeDasharray="3 3" />
+            <line x1="142" y1="176" x2="166" y2="42" strokeDasharray="3 3" />
+            <path d="M68 186 Q110 198 152 186" />
+            <path d="M74 202 Q110 214 146 202" />
+          </g>
+        )}
+        {!isMini && !locked && mountId === "mount-slate" && (
+          <g>
+            <rect x="52" y="220" width="116" height="11" rx="4" fill="#5A666D" />
+            <rect x="56" y="221" width="108" height="3.5" rx="2" fill="#8A969D" opacity="0.55" />
+          </g>
+        )}
 
         {/* Subtle sun rays when bright light */}
         {!isMini && !locked && lightPosition === "bright" && (
@@ -355,13 +400,14 @@ export function OrchidIllustration({
         {!isMini && (
           <path
             d="M74 220 C76 226, 144 226, 146 220 L142 217 L78 217 Z"
-            fill={locked ? "#C7C2B6" : "#9F5A3E"}
+            fill={locked ? "#C7C2B6" : potSecondary}
             opacity="0.85"
           />
         )}
 
-        {/* Animated plant group */}
-        <g className={swayClass} style={{ transformOrigin: "110px 180px" }}>
+        {/* Animated plant group (supports gentle quarter-turn orientation) */}
+        <g transform={facing === -1 ? "translate(220 0) scale(-1 1)" : undefined}>
+          <g className={swayClass} style={{ transformOrigin: "110px 180px" }}>
           {/* Flower Spike */}
           {showSpike && (
             <g>
@@ -514,6 +560,7 @@ export function OrchidIllustration({
               <text x="157" y="120" fontSize="13">z</text>
             </g>
           )}
+          </g>
         </g>
 
         {/* Bark mix mound */}
@@ -528,10 +575,10 @@ export function OrchidIllustration({
           <ellipse cx="110" cy="176" rx="22" ry="3.5" fill="#63A4B8" opacity="0.45" />
         )}
 
-        {/* Terracotta Pot with subtle ceramic highlight */}
+        {/* Ceramic Pot with custom glaze */}
         <path
           d="M71 175 L82 219 C83 222, 95 224, 110 224 C125 224, 137 222, 138 219 L149 175 Z"
-          fill={`url(#potGrad-${locked ? "l" : "u"})`}
+          fill={`url(#potGrad-${uid})`}
         />
         <rect
           x="67"
@@ -539,16 +586,60 @@ export function OrchidIllustration({
           width="86"
           height="11.5"
           rx="5.5"
-          fill={`url(#potRim-${locked ? "l" : "u"})`}
+          fill={`url(#potRim-${uid})`}
         />
         {!isMini && !locked && (
           <path
             d="M84 184 L90 214"
-            stroke="#F4C5AC"
+            stroke={potAccent}
             strokeWidth="3"
             strokeLinecap="round"
-            opacity="0.28"
+            opacity="0.35"
           />
+        )}
+        {!isMini && !locked && potId === "pot-stoneware" && (
+          <g fill="#6B6254" opacity="0.38">
+            <circle cx="98" cy="192" r="1.4" />
+            <circle cx="118" cy="202" r="1.6" />
+            <circle cx="106" cy="212" r="1.2" />
+            <circle cx="128" cy="188" r="1.3" />
+          </g>
+        )}
+
+        {/* Optional Garden Decor beside pot */}
+        {!isMini && !locked && decorId === "decor-stones" && (
+          <g>
+            <ellipse cx="52" cy="222" rx="11" ry="6" fill="#929992" />
+            <ellipse cx="64" cy="224" rx="7.5" ry="4.5" fill="#B5BDB4" />
+            <ellipse cx="166" cy="223" rx="9" ry="5" fill="#7D867E" />
+          </g>
+        )}
+        {!isMini && !locked && decorId === "decor-mister" && (
+          <g>
+            <ellipse cx="171" cy="215" rx="10" ry="12" fill="#D4B06A" stroke="#9F7E3D" strokeWidth="1.2" />
+            <rect x="167" y="198" width="8" height="6" rx="2" fill="#A88642" />
+            <path d="M175 200 L183 196" stroke="#9F7E3D" strokeWidth="2" strokeLinecap="round" />
+            <ellipse cx="168" cy="212" rx="2.5" ry="5" fill="#F2DDA8" opacity="0.6" />
+          </g>
+        )}
+        {!isMini && !locked && decorId === "decor-lantern" && (
+          <g>
+            <circle cx="48" cy="208" r="16" fill="#FDE68A" opacity="0.28" />
+            <rect x="40" y="198" width="16" height="24" rx="6" fill="#FFF7E2" stroke="#D2A76A" strokeWidth="1.3" />
+            <circle cx="48" cy="210" r="3.5" fill="#F59E0B" opacity="0.7" />
+          </g>
+        )}
+        {!isMini && !locked && decorId === "decor-cloche" && (
+          <g>
+            <path
+              d="M32 224 C32 108, 56 34, 110 34 C164 34, 188 108, 188 224"
+              fill="none"
+              stroke="#B4C6BF"
+              strokeWidth="1.8"
+              opacity="0.55"
+            />
+            <circle cx="110" cy="29" r="4" fill="none" stroke="#B4C6BF" strokeWidth="1.6" opacity="0.65" />
+          </g>
         )}
 
         {/* Active Care Visual Effects */}
@@ -579,6 +670,25 @@ export function OrchidIllustration({
             <circle cx="78" cy="166" r="3" />
             <circle cx="142" cy="166" r="3" />
             <circle cx="110" cy="160" r="3.5" />
+          </g>
+        )}
+        {activeEffect === "wipe_leaves" && (
+          <g fill="#F6E5A6" className={reducedMotion ? "" : "orchid-effect-rise"}>
+            <path d="M72 150 L74 143 L76 150 L83 152 L76 154 L74 161 L72 154 L65 152 Z" />
+            <path d="M144 146 L146 140 L148 146 L154 148 L148 150 L146 156 L144 150 L138 148 Z" />
+          </g>
+        )}
+        {activeEffect === "trim_spent" && (
+          <g stroke="#5C8D76" strokeWidth="2" fill="none" strokeLinecap="round" className={reducedMotion ? "" : "orchid-effect-rise"}>
+            <path d="M95 128 L108 118" />
+            <path d="M126 130 L114 118" />
+            <circle cx="111" cy="115" r="2.5" fill="#89B89D" stroke="none" />
+          </g>
+        )}
+        {activeEffect === "turn_light" && (
+          <g stroke="#C98A2E" strokeWidth="2" fill="none" strokeLinecap="round" className={reducedMotion ? "" : "orchid-effect-rise"}>
+            <path d="M74 196 A44 16 0 0 0 146 196" />
+            <path d="M140 191 L147 196 L141 202" />
           </g>
         )}
       </svg>

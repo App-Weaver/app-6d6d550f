@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
+  Camera,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -11,10 +12,14 @@ import {
   CloudOff,
   Droplets,
   Flower2,
+  Lamp,
   Leaf,
   LogIn,
   Moon,
+  Palette,
   Plus,
+  RotateCw,
+  Scissors,
   Shovel,
   Sparkles,
   Sprout,
@@ -26,14 +31,34 @@ import {
 import { SignOutButton } from "@/components/sign-out-button";
 import { CatalogView } from "@/components/catalog-view";
 import { CollectionView } from "@/components/collection-view";
+import { GreenhouseView } from "@/components/greenhouse-view";
 import { OrchidIllustration } from "@/components/orchid-illustration";
 import {
   AwaySummaryModal,
   BloomDiscoveryModal,
   CrossPollinateModal,
   DiagnosisModal,
+  SessionRewardModal,
 } from "@/components/orchid-modals";
+import { StudioView } from "@/components/studio-view";
 import { getAmbientLightingTheme, getTimeOfDayPhase } from "@/lib/ambient-lighting";
+import {
+  cancelPropagation,
+  careForPropagation,
+  createBloomPortrait,
+  equipPlantCosmetic,
+  equipSpotDecor,
+  getGreenhouseSpotById,
+  performTidyUp,
+  placeOrchidOnSpot,
+  potPropagation,
+  startPropagation,
+  syncSessionUnlocks,
+  TIDY_UP_LABELS,
+  type CosmeticItem,
+  type GreenhouseSpot,
+  type TidyUpActionType,
+} from "@/lib/orchid-session";
 import {
   getBloomColor,
   getSpecies,
@@ -69,7 +94,7 @@ import {
 
 const LOCAL_STORAGE_KEY = "orchidarium_garden_v1";
 
-type TabId = "garden" | "catalog" | "collection";
+type TabId = "garden" | "greenhouse" | "studio" | "catalog" | "collection";
 
 export interface OrchidariumUser {
   id: string;
@@ -153,9 +178,15 @@ export function OrchidariumApp({
     text: string;
     tone: "positive" | "caution" | "neutral";
   } | null>(null);
-  const [activeEffect, setActiveEffect] = useState<CareActionType | null>(null);
+  const [activeEffect, setActiveEffect] = useState<CareActionType | TidyUpActionType | null>(null);
   const [awaySummary, setAwaySummary] = useState<AwaySummary | null>(null);
   const [discoveryQueue, setDiscoveryQueue] = useState<BloomDiscoveryEvent[]>([]);
+  const [sessionReward, setSessionReward] = useState<{
+    title: string;
+    subtitle: string;
+    cosmetic?: CosmeticItem | null;
+    spot?: GreenhouseSpot | null;
+  } | null>(null);
   const [showDiagnosis, setShowDiagnosis] = useState(false);
   const [showPollinate, setShowPollinate] = useState(false);
   const [showSwitcherMenu, setShowSwitcherMenu] = useState(false);
@@ -385,16 +416,42 @@ export function OrchidariumApp({
         return;
       }
       if (
-        activeTab !== "garden" ||
         showDiagnosis ||
         showPollinate ||
+        sessionReward ||
         awaySummary ||
         discoveryQueue.length > 0
       ) {
         return;
       }
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "1") {
+        setActiveTab("garden");
+        setShowSwitcherMenu(false);
+        return;
+      }
+      if (e.key === "2") {
+        setActiveTab("greenhouse");
+        setShowSwitcherMenu(false);
+        return;
+      }
+      if (e.key === "3") {
+        setActiveTab("studio");
+        setShowSwitcherMenu(false);
+        return;
+      }
+      if (e.key === "4") {
+        setActiveTab("catalog");
+        setShowSwitcherMenu(false);
+        return;
+      }
+      if (e.key === "5") {
+        setActiveTab("collection");
+        setShowSwitcherMenu(false);
+        return;
+      }
+      if (activeTab !== "garden") return;
       if (e.key === "ArrowLeft") {
         e.preventDefault();
         goPrev();
@@ -413,6 +470,7 @@ export function OrchidariumApp({
     goPrev,
     showDiagnosis,
     showPollinate,
+    sessionReward,
     showSwitcherMenu,
   ]);
 
@@ -425,7 +483,8 @@ export function OrchidariumApp({
 
       if (!result.ok) return;
 
-      const nextGarden = result.garden;
+      const synced = syncSessionUnlocks(result.garden);
+      const nextGarden = synced.garden;
       if (!nextGarden.onboardingCompleted && onboardingStep === 1) {
         setOnboardingStep(2);
       }
@@ -438,6 +497,21 @@ export function OrchidariumApp({
       if (result.discovery) {
         setDiscoveryQueue((q) => [...q, result.discovery!]);
       }
+      if (synced.newlyUnlockedCosmetics.length > 0) {
+        const unlocked = synced.newlyUnlockedCosmetics[0];
+        setSessionReward({
+          title: "Cosmetic Earned",
+          subtitle: unlocked.unlockLabel,
+          cosmetic: unlocked,
+        });
+      } else if (synced.newlyUnlockedSpots.length > 0) {
+        const spot = synced.newlyUnlockedSpots[0];
+        setSessionReward({
+          title: "Greenhouse Spot Unlocked",
+          subtitle: spot.unlockLabel,
+          spot,
+        });
+      }
 
       persistGarden(nextGarden, {
         careActions: 1,
@@ -447,6 +521,126 @@ export function OrchidariumApp({
     },
     [currentPlant.id, garden, onboardingStep, persistGarden, showToast],
   );
+
+  function announceSessionRewards(
+    newlyUnlockedCosmetics: CosmeticItem[],
+    newlyUnlockedSpots: GreenhouseSpot[],
+  ) {
+    if (newlyUnlockedCosmetics.length > 0) {
+      const unlocked = newlyUnlockedCosmetics[0];
+      setSessionReward({
+        title: "Cosmetic Earned",
+        subtitle: unlocked.unlockLabel,
+        cosmetic: unlocked,
+      });
+    } else if (newlyUnlockedSpots.length > 0) {
+      const spot = newlyUnlockedSpots[0];
+      setSessionReward({
+        title: "Greenhouse Spot Unlocked",
+        subtitle: spot.unlockLabel,
+        spot,
+      });
+    }
+  }
+
+  function handleTidyUp(action: TidyUpActionType) {
+    const res = performTidyUp(garden, currentPlant.id, action);
+    setGarden(res.garden);
+    setActiveEffect(action);
+    if (effectTimeoutRef.current) clearTimeout(effectTimeoutRef.current);
+    effectTimeoutRef.current = setTimeout(() => setActiveEffect(null), 950);
+    showToast(res.feedback, "positive");
+    announceSessionRewards(res.newlyUnlockedCosmetics, res.newlyUnlockedSpots);
+    persistGarden(res.garden);
+  }
+
+  function handlePlaceOrchid(plantId: string, spotId: string) {
+    const res = placeOrchidOnSpot(garden, plantId, spotId);
+    if (res.error) {
+      showToast(res.error, "caution");
+      return;
+    }
+    const spot = getGreenhouseSpotById(spotId);
+    setGarden(res.garden);
+    showToast(`Moved gently to ${spot.name} (${spot.lightPosition} light).`, "positive");
+    persistGarden(res.garden);
+  }
+
+  function handleStartPropagation(parentPlantId: string) {
+    const res = startPropagation(garden, parentPlantId);
+    if (res.error || !res.cutting) {
+      showToast(res.error || "Could not start cutting.", "caution");
+      return;
+    }
+    setGarden(res.garden);
+    showToast("Cutting tucked into damp moss — parent orchid stays completely intact.", "positive");
+    persistGarden(res.garden);
+  }
+
+  function handleCarePropagation(cuttingId: string) {
+    const res = careForPropagation(garden, cuttingId);
+    setGarden(res.garden);
+    showToast(res.feedback, "positive");
+    persistGarden(res.garden);
+  }
+
+  function handleCancelPropagation(cuttingId: string) {
+    const next = cancelPropagation(garden, cuttingId);
+    setGarden(next);
+    showToast("Cutting cleared from the moss tray.", "neutral");
+    persistGarden(next);
+  }
+
+  function handlePotPropagation(cuttingId: string, nickname?: string) {
+    const res = potPropagation(garden, cuttingId, MAX_GARDEN_ORCHIDS, nickname);
+    if (res.error || !res.plant) {
+      showToast(res.error || "Could not pot cutting.", "caution");
+      return;
+    }
+    setGarden(res.garden);
+    setSelectedIndex(res.garden.orchids.length - 1);
+    setActiveTab("garden");
+    showToast(
+      `Potted ${res.plant.nickname}! Already sending up a young flower spike.`,
+      "positive",
+    );
+    announceSessionRewards(res.newlyUnlockedCosmetics, res.newlyUnlockedSpots);
+    persistGarden(res.garden);
+  }
+
+  function handleCreatePortrait(plantId: string) {
+    const res = createBloomPortrait(garden, plantId);
+    if (res.error || !res.portrait) {
+      showToast(res.error || "Could not save portrait.", "caution");
+      return;
+    }
+    setGarden(res.garden);
+    showToast("Bloom portrait card saved to your Studio gallery.", "positive");
+    announceSessionRewards(res.newlyUnlockedCosmetics, res.newlyUnlockedSpots);
+    persistGarden(res.garden);
+  }
+
+  function handleEquipPlantCosmetic(plantId: string, cosmeticId: string) {
+    const res = equipPlantCosmetic(garden, plantId, cosmeticId);
+    if (res.error) {
+      showToast(res.error, "caution");
+      return;
+    }
+    setGarden(res.garden);
+    showToast("Style updated in place.", "positive");
+    persistGarden(res.garden);
+  }
+
+  function handleEquipSpotDecor(spotId: string, cosmeticId: string) {
+    const res = equipSpotDecor(garden, spotId, cosmeticId);
+    if (res.error) {
+      showToast(res.error, "caution");
+      return;
+    }
+    setGarden(res.garden);
+    showToast("Greenhouse spot decor updated.", "positive");
+    persistGarden(res.garden);
+  }
 
   function handleAdopt(speciesId: string, nickname?: string) {
     const { garden: nextGarden, plant, error } = adoptOrchid(garden, speciesId, nickname);
@@ -971,6 +1165,10 @@ export function OrchidariumApp({
                           revealedColor={pColor}
                           activeEffect={isCurrent ? activeEffect : null}
                           reducedMotion={garden.reducedMotion || !isCurrent}
+                          potId={plant.potId}
+                          mountId={plant.mountId}
+                          decorId={plant.decorId ?? (plant.spotId ? garden.spotDecor?.[plant.spotId] : undefined)}
+                          facing={plant.facing}
                           size="hero"
                         />
                       </div>
@@ -993,13 +1191,23 @@ export function OrchidariumApp({
               {/* Subtle Bloom / Lifecycle Caption right below the pot */}
               <div className="mt-1 flex flex-col items-center gap-1.5 text-center">
                 {currentPlant.stage === "bloom" && revealedColor ? (
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[#E3C6DA] bg-white/85 px-3 py-1 text-xs font-medium text-[#70345D] shadow-xs backdrop-blur-xs">
-                    <span
-                      className="h-3 w-3 rounded-full border border-black/15"
-                      style={{ backgroundColor: revealedColor.petal }}
-                    />
-                    {revealedColor.name} · ~{Math.max(1, Math.ceil(currentPlant.bloomDaysRemaining))}d left
-                  </span>
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-[#E3C6DA] bg-white/85 px-3 py-1 text-xs font-medium text-[#70345D] shadow-xs backdrop-blur-xs">
+                      <span
+                        className="h-3 w-3 rounded-full border border-black/15"
+                        style={{ backgroundColor: revealedColor.petal }}
+                      />
+                      {revealedColor.name} · ~{Math.max(1, Math.ceil(currentPlant.bloomDaysRemaining))}d left
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCreatePortrait(currentPlant.id)}
+                      className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-[#CBE0D6] bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#265244] shadow-xs transition hover:bg-[#EAF5EF] active:scale-95"
+                    >
+                      <Camera className="h-3 w-3" />
+                      Portrait
+                    </button>
+                  </div>
                 ) : (
                   <div className="flex items-center gap-2 rounded-full border border-[#E6E2D8]/80 bg-white/75 px-3 py-1 text-[11px] text-[#52605A] backdrop-blur-xs">
                     <span className="font-semibold text-[#1C2521]">
@@ -1039,6 +1247,28 @@ export function OrchidariumApp({
               </div>
             </section>
           </div>
+        ) : activeTab === "greenhouse" ? (
+          <GreenhouseView
+            garden={garden}
+            onPlaceOrchid={handlePlaceOrchid}
+            onStartPropagation={handleStartPropagation}
+            onCarePropagation={handleCarePropagation}
+            onCancelPropagation={handleCancelPropagation}
+            onPotPropagation={handlePotPropagation}
+            onSelectOrchid={(plantId) => {
+              const idx = garden.orchids.findIndex((o) => o.id === plantId);
+              if (idx >= 0) setSelectedIndex(idx);
+              setActiveTab("garden");
+            }}
+          />
+        ) : activeTab === "studio" ? (
+          <StudioView
+            garden={garden}
+            activeOrchidId={currentPlant.id}
+            onEquipPlantCosmetic={handleEquipPlantCosmetic}
+            onEquipSpotDecor={handleEquipSpotDecor}
+            onCreatePortrait={handleCreatePortrait}
+          />
         ) : activeTab === "catalog" ? (
           <CatalogView
             garden={garden}
@@ -1071,6 +1301,35 @@ export function OrchidariumApp({
                 }`}
               >
                 {feedback.text}
+              </div>
+            )}
+
+            {/* Optional After-Care Tidy-Up Strip (appears after water, mist, or feed) */}
+            {currentPlant.tidyAvailable && currentPlant.tidyAvailable.length > 0 && (
+              <div
+                aria-label="Optional after-care tidy-up"
+                className={`${garden.reducedMotion ? "" : "animate-notice-in"} flex w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-[#DCE8E1] bg-[#F4FAF6]/95 px-2.5 py-1.5 shadow-sm backdrop-blur-md`}
+              >
+                <span className="text-[10px] font-semibold tracking-wide text-[#2F5D50] uppercase">
+                  Optional tidy-up:
+                </span>
+                {currentPlant.tidyAvailable.map((tidyAction) => (
+                  <button
+                    key={tidyAction}
+                    type="button"
+                    onClick={() => handleTidyUp(tidyAction)}
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#C6DFD3] bg-white px-2.5 py-1 text-[11px] font-medium text-[#214A3D] transition hover:bg-[#EAF5EF] active:scale-95"
+                  >
+                    {tidyAction === "wipe_leaves" ? (
+                      <Sparkles className="h-3 w-3 text-[#C88A2B]" />
+                    ) : tidyAction === "trim_spent" ? (
+                      <Scissors className="h-3 w-3 text-[#2F5D50]" />
+                    ) : (
+                      <RotateCw className="h-3 w-3 text-[#3B8296]" />
+                    )}
+                    {TIDY_UP_LABELS[tidyAction].label}
+                  </button>
+                ))}
               </div>
             )}
 
@@ -1239,10 +1498,12 @@ export function OrchidariumApp({
         aria-label="Primary"
         className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E6E2D8]/90 bg-[#FCFBF8]/95 backdrop-blur-md"
       >
-        <div className="mx-auto grid max-w-xl grid-cols-3 px-2 py-1.5">
+        <div className="mx-auto grid max-w-xl grid-cols-5 px-1.5 py-1.5">
           {(
             [
               { id: "garden", label: "Garden", icon: Sprout },
+              { id: "greenhouse", label: "Greenhouse", icon: Lamp },
+              { id: "studio", label: "Studio", icon: Palette },
               { id: "catalog", label: "Catalog", icon: Leaf },
               { id: "collection", label: "Collection", icon: BookOpen },
             ] as const
@@ -1307,6 +1568,23 @@ export function OrchidariumApp({
           nowMs={nowMs}
           onPollinate={handlePollinate}
           onClose={() => setShowPollinate(false)}
+        />
+      )}
+
+      {sessionReward && !awaySummary && !activeDiscovery && (
+        <SessionRewardModal
+          title={sessionReward.title}
+          subtitle={sessionReward.subtitle}
+          cosmetic={sessionReward.cosmetic}
+          spot={sessionReward.spot}
+          previewPlant={currentPlant}
+          reducedMotion={garden.reducedMotion}
+          onApplyCosmetic={(cosmeticId) =>
+            handleEquipPlantCosmetic(currentPlant.id, cosmeticId)
+          }
+          onOpenStudio={() => setActiveTab("studio")}
+          onOpenGreenhouse={() => setActiveTab("greenhouse")}
+          onClose={() => setSessionReward(null)}
         />
       )}
     </div>
