@@ -46,10 +46,27 @@ export function CatalogView({ garden, reducedMotion = false, onAdopt }: CatalogV
               Bloom orchids to unlock new species. Every new plant grows a surprise color from its species palette.
             </p>
           </div>
-          <span className="shrink-0 rounded-full bg-[#EDF6F1] px-2.5 py-1 text-xs font-semibold text-[#2F5D50]">
-            {garden.orchids.length}/{MAX_GARDEN_ORCHIDS} pots
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
+              isFull ? "bg-[#FDF7E7] text-[#8E5D0E]" : "bg-[#EDF6F1] text-[#2F5D50]"
+            }`}
+          >
+            {garden.orchids.length}/{MAX_GARDEN_ORCHIDS} spots
           </span>
         </div>
+
+        {isFull && (
+          <div
+            role="status"
+            className="mt-3 rounded-2xl border border-[#EEDCA8] bg-[#FDF9EC] px-3.5 py-2.5 text-xs leading-relaxed text-[#7D520D]"
+          >
+            <strong className="font-semibold">All {MAX_GARDEN_ORCHIDS} orchid spots are full.</strong>{" "}
+            To adopt another orchid, open any plant&apos;s{" "}
+            <strong className="font-semibold">Check-Up</strong> menu (stethoscope icon on the Garden
+            screen) and retire it to free a spot. Your discovered species and bloom colors stay
+            saved.
+          </div>
+        )}
       </div>
 
       <div className="space-y-3">
@@ -116,11 +133,22 @@ export function CatalogView({ garden, reducedMotion = false, onAdopt }: CatalogV
                       <button
                         type="button"
                         disabled={isFull}
+                        title={
+                          isFull
+                            ? `All ${MAX_GARDEN_ORCHIDS} orchid spots are full. Retire an orchid via Check-Up to make room.`
+                            : `Adopt ${species.commonName}`
+                        }
                         onClick={() => openAdopt(species)}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#2F5D50] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#254B40] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#2F5D50] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#254B40] active:scale-95 disabled:cursor-not-allowed disabled:bg-[#DDD8CC] disabled:text-[#6B7570]"
                       >
-                        <Plus className="h-3.5 w-3.5" />
-                        Adopt
+                        {isFull ? (
+                          "No Spots"
+                        ) : (
+                          <>
+                            <Plus className="h-3.5 w-3.5" />
+                            Adopt
+                          </>
+                        )}
                       </button>
                     ) : (
                       <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#DDD7C9] bg-[#ECE8DE] px-2.5 py-1 text-[11px] font-medium text-[#52605A]">

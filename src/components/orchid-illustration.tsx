@@ -291,8 +291,8 @@ export function OrchidIllustration({
         : size === "md"
           ? "h-44 w-44"
           : size === "lg"
-            ? "h-64 w-64 sm:h-72 sm:w-72"
-            : "h-[330px] w-[330px] sm:h-[400px] sm:w-[400px]";
+            ? "h-64 w-64 max-w-full sm:h-72 sm:w-72"
+            : "h-[min(330px,82vw)] w-[min(330px,82vw)] max-w-full sm:h-[400px] sm:w-[400px]";
 
   const swayClass = reducedMotion || locked || size === "xs" ? "" : "orchid-sway";
   const bloomPopClass = reducedMotion || locked || size === "xs" ? "" : "orchid-bloom-in";

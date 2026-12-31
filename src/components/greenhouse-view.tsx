@@ -125,6 +125,8 @@ export function GreenhouseView({
 
   const unlockedSpotIds = new Set(garden.unlockedSpotIds ?? ["east-sill", "fern-shelf"]);
   const propagations = garden.propagations ?? [];
+  const isConservatoryFull = garden.orchids.length >= MAX_GARDEN_ORCHIDS;
+  const isTrayFull = propagations.length >= 4;
 
   useEffect(() => {
     return () => {
@@ -260,7 +262,7 @@ export function GreenhouseView({
               Pollinate
             </button>
           )}
-          {garden.orchids.length < MAX_GARDEN_ORCHIDS && (
+          {!isConservatoryFull ? (
             <button
               type="button"
               onClick={onAddOrchid}
@@ -269,6 +271,10 @@ export function GreenhouseView({
               <Plus className="h-3.5 w-3.5" />
               Adopt
             </button>
+          ) : (
+            <span className="inline-flex min-h-[36px] items-center rounded-full border border-[#EEDCA8] bg-[#FDF9EC] px-3 text-xs font-semibold text-[#7D520D]">
+              {MAX_GARDEN_ORCHIDS}/{MAX_GARDEN_ORCHIDS} spots full
+            </span>
           )}
           <div
             role="tablist"
@@ -412,7 +418,7 @@ export function GreenhouseView({
                             style={{ touchAction: "none" }}
                             className={`group relative flex w-[132px] cursor-grab flex-col items-center rounded-2xl px-1.5 pt-1 pb-2 text-center select-none transition-all duration-200 active:cursor-grabbing sm:w-[146px] ${
                               isZooming
-                                ? "z-20 scale-125 opacity-0"
+                                ? "z-20 scale-110 opacity-0"
                                 : isBeingDragged
                                   ? "scale-95 opacity-30"
                                   : "hover:bg-white/60 hover:shadow-xs"
@@ -487,6 +493,31 @@ export function GreenhouseView({
         </div>
       ) : (
         <div className="flex flex-col gap-4">
+          {isConservatoryFull && (
+            <div
+              role="status"
+              className="rounded-2xl border border-[#EEDCA8] bg-[#FDF9EC] px-4 py-3 text-xs leading-relaxed text-[#7D520D]"
+            >
+              <strong className="font-semibold">
+                All {MAX_GARDEN_ORCHIDS} orchid spots are full.
+              </strong>{" "}
+              You can still root cuttings in the moss tray, and when you&apos;re ready to pot one
+              (or adopt a new orchid), open any plant&apos;s{" "}
+              <strong className="font-semibold">Check-Up</strong> menu on the Garden screen to
+              retire it and free up a spot. Your collection progress stays saved.
+            </div>
+          )}
+
+          {isTrayFull && (
+            <div
+              role="status"
+              className="rounded-2xl border border-[#E6E2D8] bg-[#FAF8F4] px-4 py-2.5 text-xs text-[#526059]"
+            >
+              Your propagation moss tray is full (4/4 cuttings). Pot a rooted cutting or stop one to
+              start another.
+            </div>
+          )}
+
           {/* Active cuttings */}
           <div className="rounded-2xl border border-[#E6E2D8] bg-white/92 p-4">
             <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#1C2521]">
@@ -550,31 +581,39 @@ export function GreenhouseView({
                       <p className="mt-1.5 text-[11px] text-[#617068]">{stageInfo.description}</p>
 
                       {stageInfo.ready ? (
-                        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                          <input
-                            type="text"
-                            maxLength={32}
-                            value={potNicknameByCutting[cutting.id] ?? ""}
-                            onChange={(e) =>
-                              setPotNicknameByCutting((prev) => ({
-                                ...prev,
-                                [cutting.id]: e.target.value,
-                              }))
-                            }
-                            placeholder={`Name (optional, e.g. ${sp.commonName} Jr.)`}
-                            className="min-h-[42px] flex-1 rounded-xl border border-[#D8D3C8] bg-white px-3 text-xs text-[#1C2521] placeholder:text-[#8A948E]"
-                          />
-                          <button
-                            type="button"
-                            disabled={garden.orchids.length >= MAX_GARDEN_ORCHIDS}
-                            onClick={() =>
-                              onPotPropagation(cutting.id, potNicknameByCutting[cutting.id])
-                            }
-                            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#2C5E4F] px-4 text-xs font-medium text-white transition hover:bg-[#234B3F] disabled:opacity-50"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                            Pot New Orchid
-                          </button>
+                        <div className="mt-3 space-y-2">
+                          <div className="flex flex-col gap-2 sm:flex-row">
+                            <input
+                              type="text"
+                              maxLength={32}
+                              value={potNicknameByCutting[cutting.id] ?? ""}
+                              onChange={(e) =>
+                                setPotNicknameByCutting((prev) => ({
+                                  ...prev,
+                                  [cutting.id]: e.target.value,
+                                }))
+                              }
+                              placeholder={`Name (optional, e.g. ${sp.commonName} Jr.)`}
+                              className="min-h-[42px] flex-1 rounded-xl border border-[#D8D3C8] bg-white px-3 text-xs text-[#1C2521] placeholder:text-[#8A948E]"
+                            />
+                            <button
+                              type="button"
+                              disabled={isConservatoryFull}
+                              onClick={() =>
+                                onPotPropagation(cutting.id, potNicknameByCutting[cutting.id])
+                              }
+                              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#2C5E4F] px-4 text-xs font-medium text-white transition hover:bg-[#234B3F] disabled:cursor-not-allowed disabled:bg-[#D5D1C7] disabled:text-[#6B7570]"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              {isConservatoryFull ? "No Orchid Spots" : "Pot New Orchid"}
+                            </button>
+                          </div>
+                          {isConservatoryFull && (
+                            <p className="text-[11px] font-medium text-[#8E5D0E]">
+                              All {MAX_GARDEN_ORCHIDS} orchid spots are full — retire an orchid via
+                              its Check-Up menu on the Garden screen to pot this cutting.
+                            </p>
+                          )}
                         </div>
                       ) : (
                         <div className="mt-3 flex items-center justify-between gap-2">

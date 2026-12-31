@@ -244,6 +244,17 @@ export function CollectionView({
             .
           </p>
         )}
+
+        {isFull && (
+          <p
+            role="status"
+            className="mt-3 rounded-xl border border-[#EEDCA8] bg-[#FDF9EC] px-3 py-2 text-xs text-[#7D520D]"
+          >
+            <strong>All {MAX_GARDEN_ORCHIDS} orchid spots are full.</strong> To grow another
+            orchid, retire one from its <strong>Check-Up</strong> menu on the Garden screen — your
+            collection progress stays saved.
+          </p>
+        )}
       </div>
 
       {/* Per-Species Variant Progress with Orchid Artwork Portraits & Bloom Icons */}

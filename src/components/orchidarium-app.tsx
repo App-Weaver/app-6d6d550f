@@ -777,7 +777,7 @@ export function OrchidariumApp({
 
   return (
     <div
-      className={`relative isolate flex min-h-screen flex-col text-[#1C2521] ${
+      className={`relative isolate flex min-h-screen w-full max-w-full flex-col overflow-x-clip text-[#1C2521] ${
         garden.reducedMotion ? "reduced-motion-enabled" : ""
       }`}
     >
