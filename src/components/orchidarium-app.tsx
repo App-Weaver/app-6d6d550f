@@ -587,7 +587,7 @@ export function OrchidariumApp({
       return;
     }
     setGarden(res.garden);
-    showToast("Bloom portrait card saved to your Collection gallery.", "positive");
+    showToast("Bloom portrait saved to your Journal.", "positive");
     announceSessionRewards(res.newlyUnlockedCosmetics);
     persistGarden(res.garden);
   }
@@ -874,7 +874,7 @@ export function OrchidariumApp({
               setCareMenuOpen(false);
             }}
             onAddOrchid={() => {
-              setCollectionSection("adopt");
+              setCollectionSection("blooms");
               setActiveTab("collection");
             }}
           />
@@ -1115,7 +1115,6 @@ export function OrchidariumApp({
             section={collectionSection}
             onSectionChange={setCollectionSection}
             onAdopt={handleAdopt}
-            onQuickAdopt={(speciesId) => handleAdopt(speciesId)}
           />
         )}
       </main>
@@ -1351,7 +1350,7 @@ export function OrchidariumApp({
         </div>
       )}
 
-      {/* Two-Destination Bottom Tab Navigation: Greenhouse & Collection */}
+      {/* Two-Destination Bottom Tab Navigation: Greenhouse & Journal */}
       <nav
         aria-label="Primary"
         className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E6E2D8]/90 bg-[#FCFBF8]/95 backdrop-blur-md"
@@ -1360,7 +1359,7 @@ export function OrchidariumApp({
           {(
             [
               { id: "greenhouse", label: "Greenhouse", icon: Sprout },
-              { id: "collection", label: "Collection", icon: BookOpen },
+              { id: "collection", label: "Journal", icon: BookOpen },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;

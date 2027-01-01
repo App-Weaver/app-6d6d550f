@@ -132,7 +132,7 @@ export function AwaySummaryModal({
               <p>
                 <span className="font-semibold text-[#1C2521]">Bloom Portraits:</span>{" "}
                 {summary.newPortraitCount} new portrait card
-                {summary.newPortraitCount > 1 ? "s" : ""} saved in your Collection gallery.
+                {summary.newPortraitCount > 1 ? "s" : ""} saved in your Journal.
               </p>
             ) : null}
             {summary.newCosmeticIds && summary.newCosmeticIds.length > 0 && (
@@ -225,7 +225,7 @@ export function BloomDiscoveryModal({
 
         {discovery.newlyUnlockedSpeciesIds.length > 0 && (
           <div className="mt-4 rounded-2xl border border-[#CBE0D6] bg-[#EDF6F1] px-3.5 py-2.5 text-left text-xs text-[#23473C]">
-            <p className="font-semibold">New species unlocked in Collection!</p>
+            <p className="font-semibold">New species unlocked in Journal!</p>
             <p className="mt-0.5">
               {discovery.newlyUnlockedSpeciesIds
                 .map((id) => {
@@ -243,7 +243,7 @@ export function BloomDiscoveryModal({
             onClick={onOpenCollection}
             className="flex-1 rounded-xl border border-[#D8D2C5] bg-white px-3 py-2.5 text-sm font-medium text-[#1C2521] transition hover:bg-[#F3F0E8]"
           >
-            Collection
+            Journal
           </button>
           <button
             type="button"
