@@ -9,9 +9,11 @@ import {
 } from "./orchid-catalog";
 import {
   advancePropagations,
+  getCosmeticById,
   getMetricsFromGarden,
   getUnlockedCosmeticIds,
   getUnlockedSpotIds,
+  GREENHOUSE_SPOTS,
   sanitizeSessionGardenFields,
   sanitizeSessionPlantFields,
   type BloomPortraitCard,
@@ -1125,6 +1127,10 @@ export function sanitizeGardenState(raw: unknown, now = Date.now()): GardenState
     return createInitialGardenState(now);
   }
   const obj = raw as Partial<GardenState>;
+  const rawSpotDecor =
+    obj.spotDecor && typeof obj.spotDecor === "object"
+      ? (obj.spotDecor as Record<string, unknown>)
+      : {};
   const orchids = Array.isArray(obj.orchids)
     ? obj.orchids
         .filter((o): o is OrchidPlant => Boolean(o && typeof o === "object" && typeof o.id === "string"))
@@ -1140,6 +1146,27 @@ export function sanitizeGardenState(raw: unknown, now = Date.now()): GardenState
             typeof o.revealedColorId === "string" && validColorIds.has(o.revealedColorId)
               ? o.revealedColorId
               : null;
+          const legacySpot =
+            typeof o.spotId === "string"
+              ? GREENHOUSE_SPOTS.find((s) => s.id === o.spotId)
+              : undefined;
+          const resolvedLight: LightPosition = legacySpot
+            ? legacySpot.lightPosition
+            : o.lightPosition === "shade" ||
+                o.lightPosition === "indirect" ||
+                o.lightPosition === "bright"
+              ? o.lightPosition
+              : species.idealLight;
+          const sessionPlantFields = sanitizeSessionPlantFields(o);
+          const legacyDecorCandidate =
+            !sessionPlantFields.decorId && legacySpot
+              ? rawSpotDecor[legacySpot.id]
+              : undefined;
+          const migratedDecor =
+            typeof legacyDecorCandidate === "string" &&
+            getCosmeticById(legacyDecorCandidate)?.category === "decor"
+              ? legacyDecorCandidate
+              : undefined;
 
           return {
             id: o.id,
@@ -1149,10 +1176,7 @@ export function sanitizeGardenState(raw: unknown, now = Date.now()): GardenState
             ageDays: typeof o.ageDays === "number" ? Math.max(0, o.ageDays) : 0,
             health: clamp(typeof o.health === "number" ? o.health : 80, 18, 100),
             moisture: clamp(typeof o.moisture === "number" ? o.moisture : 55, 0, 100),
-            lightPosition:
-              o.lightPosition === "shade" || o.lightPosition === "indirect" || o.lightPosition === "bright"
-                ? o.lightPosition
-                : species.idealLight,
+            lightPosition: resolvedLight,
             humidity: clamp(typeof o.humidity === "number" ? o.humidity : 60, 0, 100),
             nutrients: clamp(typeof o.nutrients === "number" ? o.nutrients : 60, 0, 100),
             potFreshness: clamp(typeof o.potFreshness === "number" ? o.potFreshness : 95, 0, 100),
@@ -1198,7 +1222,8 @@ export function sanitizeGardenState(raw: unknown, now = Date.now()): GardenState
             ...(typeof o.lastPollinatedAt === "number"
               ? { lastPollinatedAt: o.lastPollinatedAt }
               : {}),
-            ...sanitizeSessionPlantFields(o),
+            ...sessionPlantFields,
+            ...(migratedDecor ? { decorId: migratedDecor } : {}),
           };
         })
     : [];

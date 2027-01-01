@@ -41,7 +41,7 @@ export function CatalogView({ garden, reducedMotion = false, onAdopt }: CatalogV
       <div className="rounded-3xl border border-[#E6E2D8] bg-white p-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-[#1C2521]">Orchid Catalog</h2>
+            <h2 className="text-base font-semibold text-[#1C2521]">Adopt an Orchid</h2>
             <p className="mt-0.5 text-xs text-[#52605A]">
               Bloom orchids to unlock new species. Every new plant grows a surprise color from its species palette.
             </p>
@@ -62,9 +62,8 @@ export function CatalogView({ garden, reducedMotion = false, onAdopt }: CatalogV
           >
             <strong className="font-semibold">All {MAX_GARDEN_ORCHIDS} orchid spots are full.</strong>{" "}
             To adopt another orchid, open any plant&apos;s{" "}
-            <strong className="font-semibold">Check-Up</strong> menu (stethoscope icon on the Garden
-            screen) and retire it to free a spot. Your discovered species and bloom colors stay
-            saved.
+            <strong className="font-semibold">Details</strong> menu on the Garden screen and retire
+            it to free a spot. Your discovered species and bloom colors stay saved.
           </div>
         )}
       </div>

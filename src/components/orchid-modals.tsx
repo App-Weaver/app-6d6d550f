@@ -18,7 +18,6 @@ import { getBloomColor, getSpecies } from "@/lib/orchid-catalog";
 import {
   COSMETIC_CATALOG,
   getCosmeticById,
-  getGreenhouseSpotById,
   type CosmeticCategory,
   type CosmeticItem,
   type GreenhouseSpot,
@@ -226,7 +225,7 @@ export function BloomDiscoveryModal({
 
         {discovery.newlyUnlockedSpeciesIds.length > 0 && (
           <div className="mt-4 rounded-2xl border border-[#CBE0D6] bg-[#EDF6F1] px-3.5 py-2.5 text-left text-xs text-[#23473C]">
-            <p className="font-semibold">New species unlocked in Catalog!</p>
+            <p className="font-semibold">New species unlocked in Collection!</p>
             <p className="mt-0.5">
               {discovery.newlyUnlockedSpeciesIds
                 .map((id) => {
@@ -262,11 +261,17 @@ export function BloomDiscoveryModal({
 export function DiagnosisModal({
   plant,
   canUseApi,
+  canPollinate = false,
+  onOpenDecorate,
+  onOpenPollinate,
   onClose,
   onRetire,
 }: {
   plant: OrchidPlant;
   canUseApi: boolean;
+  canPollinate?: boolean;
+  onOpenDecorate?: () => void;
+  onOpenPollinate?: () => void;
   onClose: () => void;
   onRetire: (plantId: string) => void;
 }) {
@@ -275,6 +280,7 @@ export function DiagnosisModal({
   const issues = getPlantIssues(plant);
   const revealedColor =
     plant.stage === "bloom" ? getBloomColor(plant.speciesId, plant.revealedColorId) : null;
+  const isBlooming = plant.stage === "bloom";
 
   const [aiLoading, setAiLoading] = useState(false);
   const [aiNote, setAiNote] = useState<string | null>(null);
@@ -322,6 +328,9 @@ export function DiagnosisModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="diagnosis-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#1C2521]/45 p-4 backdrop-blur-[2px] sm:items-center"
     >
       <div className="animate-notice-in max-h-[88vh] w-full max-w-md overflow-y-auto rounded-3xl border border-[#E6E2D8] bg-[#FCFBF8] p-5 shadow-xl">
@@ -336,13 +345,16 @@ export function DiagnosisModal({
                 lightPosition={plant.lightPosition}
                 issues={issues}
                 revealedColor={revealedColor}
+                potId={plant.potId}
+                mountId={plant.mountId}
+                decorId={plant.decorId}
                 reducedMotion
                 size="xs"
               />
             </div>
             <div>
               <h2 id="diagnosis-title" className="text-base font-semibold text-[#1C2521]">
-                {plant.nickname} Check-Up
+                {plant.nickname} Details
               </h2>
               <p className="text-xs text-[#52605A]">
                 {species.name} · Ideal light: {species.idealLight}
@@ -358,12 +370,52 @@ export function DiagnosisModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close check-up"
+            aria-label="Close plant details"
             className="rounded-full p-1.5 text-[#52605A] transition hover:bg-[#EDE9DF]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        {/* Plant Detail Actions: Decorate + in-bloom Pollinate */}
+        {(onOpenDecorate || (isBlooming && onOpenPollinate)) && (
+          <div className="mt-3.5 space-y-1.5">
+            <div className="flex flex-wrap gap-2">
+              {onOpenDecorate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenDecorate();
+                  }}
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-[#CBE0D6] bg-[#EDF6F1] px-3.5 text-xs font-semibold text-[#265244] transition hover:bg-[#DFEFE6] active:scale-[0.98]"
+                >
+                  <Palette className="h-4 w-4 shrink-0" />
+                  <span>Decorate</span>
+                </button>
+              )}
+              {isBlooming && onOpenPollinate && (
+                <button
+                  type="button"
+                  disabled={!canPollinate}
+                  onClick={() => {
+                    onClose();
+                    onOpenPollinate();
+                  }}
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-[#DEC2D5] bg-[#F8EDF4] px-3.5 text-xs font-semibold text-[#7D3A69] transition hover:bg-[#F1DFEB] active:scale-[0.98] disabled:cursor-not-allowed disabled:border-[#E6E2D8] disabled:bg-[#F3F0E8] disabled:text-[#7D8782]"
+                >
+                  <Sparkles className="h-4 w-4 shrink-0" />
+                  <span>Pollinate</span>
+                </button>
+              )}
+            </div>
+            {isBlooming && onOpenPollinate && !canPollinate && (
+              <p className="text-[11px] text-[#6B5A66]">
+                Bloom a second orchid at the same time to cross-pollinate a mystery seedling.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Built-in plain-language diagnosis */}
         <div className="mt-4 space-y-2.5">
@@ -496,6 +548,7 @@ export function DiagnosisModal({
 
 export function CrossPollinateModal({
   bloomingOrchids,
+  preferredParentId,
   totalOrchidCount,
   discoveredVariants,
   nowMs,
@@ -503,18 +556,25 @@ export function CrossPollinateModal({
   onClose,
 }: {
   bloomingOrchids: OrchidPlant[];
+  preferredParentId?: string;
   totalOrchidCount: number;
   discoveredVariants: Record<string, string[]>;
   nowMs: number;
   onPollinate: (parentAId: string, parentBId: string, nickname?: string) => void;
   onClose: () => void;
 }) {
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    bloomingOrchids
-      .filter((o) => getPollinationCooldownRemainingMs(o, nowMs) === 0)
-      .slice(0, 2)
-      .map((o) => o.id),
-  );
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => {
+    const ready = bloomingOrchids.filter(
+      (o) => getPollinationCooldownRemainingMs(o, nowMs) === 0,
+    );
+    const ordered = preferredParentId
+      ? [
+          ...ready.filter((o) => o.id === preferredParentId),
+          ...ready.filter((o) => o.id !== preferredParentId),
+        ]
+      : ready;
+    return ordered.slice(0, 2).map((o) => o.id);
+  });
   const [nickname, setNickname] = useState("");
 
   const isFull = totalOrchidCount >= MAX_GARDEN_ORCHIDS;
@@ -590,7 +650,7 @@ export function CrossPollinateModal({
         {isFull && (
           <div className="mt-3 rounded-2xl border border-[#EEDCA8] bg-[#FDF9EC] px-3 py-2 text-xs text-[#7D520D]">
             Your conservatory is full ({MAX_GARDEN_ORCHIDS}/{MAX_GARDEN_ORCHIDS}). Retire an orchid
-            in Check-Up to make room for a new seedling.
+            in Details to make room for a new seedling.
           </div>
         )}
 
@@ -712,7 +772,7 @@ export function SessionRewardModal({
   previewPlant,
   reducedMotion,
   onApplyCosmetic,
-  onOpenStudio,
+  onOpenDecorate,
   onOpenGreenhouse,
   onClose,
 }: {
@@ -723,7 +783,7 @@ export function SessionRewardModal({
   previewPlant: OrchidPlant;
   reducedMotion: boolean;
   onApplyCosmetic?: (cosmeticId: string) => void;
-  onOpenStudio?: () => void;
+  onOpenDecorate?: () => void;
   onOpenGreenhouse?: () => void;
   onClose: () => void;
 }) {
@@ -789,11 +849,11 @@ export function SessionRewardModal({
                 type="button"
                 onClick={() => {
                   onClose();
-                  onOpenStudio?.();
+                  onOpenDecorate?.();
                 }}
                 className="rounded-xl border border-[#D8D2C5] bg-white px-3.5 py-2.5 text-xs font-medium text-[#3C4A44] transition hover:bg-[#F3EFE6]"
               >
-                Style
+                Decorate
               </button>
             </div>
           </>
@@ -852,7 +912,6 @@ export function StyleOrchidModal({
   spotDecor,
   reducedMotion,
   onEquipPlantCosmetic,
-  onEquipSpotDecor,
   onClose,
 }: {
   plant: OrchidPlant;
@@ -860,7 +919,6 @@ export function StyleOrchidModal({
   spotDecor: Record<string, string>;
   reducedMotion: boolean;
   onEquipPlantCosmetic: (plantId: string, cosmeticId: string) => void;
-  onEquipSpotDecor: (spotId: string, cosmeticId: string) => void;
   onClose: () => void;
 }) {
   const [category, setCategory] = useState<CosmeticCategory>("pot");
@@ -869,14 +927,13 @@ export function StyleOrchidModal({
     plant.stage === "bloom" ? getBloomColor(plant.speciesId, plant.revealedColorId) : null;
   const unlockedSet = new Set(unlockedCosmeticIds);
   const items = COSMETIC_CATALOG.filter((item) => item.category === category);
-  const currentSpot = plant.spotId ? getGreenhouseSpotById(plant.spotId) : null;
 
   const activeId =
     category === "pot"
       ? plant.potId ?? "pot-terracotta"
       : category === "mount"
         ? plant.mountId ?? "mount-none"
-        : plant.decorId ?? "decor-none";
+        : plant.decorId ?? (plant.spotId ? spotDecor[plant.spotId] : undefined) ?? "decor-none";
 
   return (
     <div
@@ -899,7 +956,7 @@ export function StyleOrchidModal({
             </span>
             <div>
               <h2 id="style-orchid-title" className="text-sm font-semibold text-[#1C2521]">
-                Style {plant.nickname}
+                Decorate {plant.nickname}
               </h2>
               <p className="text-[11px] text-[#617068]">
                 Swap earned pots, mounts &amp; decor freely anytime
@@ -909,7 +966,7 @@ export function StyleOrchidModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close style menu"
+            aria-label="Close decorate menu"
             className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E6E2D8] bg-white text-[#52605A] transition hover:bg-[#EDE9DF]"
           >
             <X className="h-4 w-4" />
@@ -959,10 +1016,6 @@ export function StyleOrchidModal({
             {items.map((item) => {
               const unlocked = unlockedSet.has(item.id);
               const equipped = activeId === item.id;
-              const onSpot =
-                category === "decor" &&
-                currentSpot &&
-                (spotDecor[currentSpot.id] ?? "decor-none") === item.id;
 
               if (!unlocked) {
                 return (
@@ -1027,19 +1080,6 @@ export function StyleOrchidModal({
                         "Apply"
                       )}
                     </button>
-                    {category === "decor" && currentSpot && (
-                      <button
-                        type="button"
-                        onClick={() => onEquipSpotDecor(currentSpot.id, item.id)}
-                        className={`inline-flex min-h-[32px] w-full items-center justify-center rounded-xl border text-[10px] font-medium transition ${
-                          onSpot
-                            ? "border-[#2F5D50] bg-[#EAF4EE] text-[#2F5D50]"
-                            : "border-[#E6E2D8] bg-[#FAF8F4] text-[#4A5B52] hover:border-[#2F5D50]"
-                        }`}
-                      >
-                        {onSpot ? `On ${currentSpot.name}` : `Place on ${currentSpot.name}`}
-                      </button>
-                    )}
                   </div>
                 </div>
               );

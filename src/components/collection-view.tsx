@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Award, Camera, CheckCircle2, Lock, Plus, Sparkles } from "lucide-react";
+import { Award, Camera, CheckCircle2, Leaf, Lock, Plus, Sparkles } from "lucide-react";
 import {
   getBloomColor,
   getNextLockedSpecies,
@@ -11,11 +11,17 @@ import {
   TOTAL_BLOOM_VARIANTS,
 } from "@/lib/orchid-catalog";
 import { MAX_GARDEN_ORCHIDS, type GardenState } from "@/lib/orchid-sim";
+import { CatalogView } from "./catalog-view";
 import { OrchidBloomIcon, OrchidIllustration } from "./orchid-illustration";
+
+export type CollectionSection = "blooms" | "adopt" | "portraits";
 
 interface CollectionViewProps {
   garden: GardenState;
   reducedMotion?: boolean;
+  section?: CollectionSection;
+  onSectionChange?: (section: CollectionSection) => void;
+  onAdopt: (speciesId: string, nickname?: string) => void;
   onQuickAdopt: (speciesId: string) => void;
   onCreatePortrait?: (plantId: string) => void;
 }
@@ -35,10 +41,18 @@ function formatPortraitDate(ts: number): string {
 export function CollectionView({
   garden,
   reducedMotion = false,
+  section,
+  onSectionChange,
+  onAdopt,
   onQuickAdopt,
   onCreatePortrait,
 }: CollectionViewProps) {
-  const [subTab, setSubTab] = useState<"species" | "portraits">("species");
+  const [internalSection, setInternalSection] = useState<CollectionSection>("blooms");
+  const subTab = section ?? internalSection;
+  const setSubTab = (next: CollectionSection) => {
+    setInternalSection(next);
+    onSectionChange?.(next);
+  };
   const unlockedIds = new Set(getUnlockedSpeciesIds(garden.totalBlooms));
   const discoveredTotal = Object.values(garden.discoveredVariants).reduce(
     (sum, list) => sum + list.length,
@@ -54,44 +68,61 @@ export function CollectionView({
 
   return (
     <div className="space-y-4 pb-6">
-      {/* Species / Bloom Portraits Toggle */}
+      {/* Friendly Collection Section Switcher: My Blooms / Adopt Orchids / Portraits */}
       <div className="flex items-center justify-between gap-2">
         <div
           role="tablist"
           aria-label="Collection sections"
-          className="inline-flex rounded-full border border-[#E6E2D8] bg-white/90 p-1"
+          className="grid w-full grid-cols-3 rounded-full border border-[#E6E2D8] bg-white/90 p-1 shadow-2xs"
         >
           <button
             type="button"
             role="tab"
-            aria-selected={subTab === "species"}
-            onClick={() => setSubTab("species")}
-            className={`min-h-[36px] rounded-full px-3.5 text-xs font-semibold transition ${
-              subTab === "species"
+            aria-selected={subTab === "blooms"}
+            onClick={() => setSubTab("blooms")}
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition ${
+              subTab === "blooms"
                 ? "bg-[#2F5D50] text-white shadow-xs"
                 : "text-[#4A5B52] hover:text-[#1C2521]"
             }`}
           >
-            Species &amp; Colors
+            <Award className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">My Blooms</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === "adopt"}
+            onClick={() => setSubTab("adopt")}
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition ${
+              subTab === "adopt"
+                ? "bg-[#2F5D50] text-white shadow-xs"
+                : "text-[#4A5B52] hover:text-[#1C2521]"
+            }`}
+          >
+            <Leaf className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Adopt Orchids</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={subTab === "portraits"}
             onClick={() => setSubTab("portraits")}
-            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition ${
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition ${
               subTab === "portraits"
                 ? "bg-[#2F5D50] text-white shadow-xs"
                 : "text-[#4A5B52] hover:text-[#1C2521]"
             }`}
           >
-            <Camera className="h-3.5 w-3.5" />
-            Portraits ({portraits.length})
+            <Camera className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Portraits ({portraits.length})</span>
           </button>
         </div>
       </div>
 
-      {subTab === "portraits" ? (
+      {subTab === "adopt" ? (
+        <CatalogView garden={garden} reducedMotion={reducedMotion} onAdopt={onAdopt} />
+      ) : subTab === "portraits" ? (
         <div className="space-y-4">
           {onCreatePortrait && (
             <div className="rounded-2xl border border-[#E6E2D8] bg-white/95 p-4 shadow-xs">
@@ -251,7 +282,7 @@ export function CollectionView({
             className="mt-3 rounded-xl border border-[#EEDCA8] bg-[#FDF9EC] px-3 py-2 text-xs text-[#7D520D]"
           >
             <strong>All {MAX_GARDEN_ORCHIDS} orchid spots are full.</strong> To grow another
-            orchid, retire one from its <strong>Check-Up</strong> menu on the Garden screen — your
+            orchid, retire one from its <strong>Details</strong> menu on the Garden screen — your
             collection progress stays saved.
           </p>
         )}

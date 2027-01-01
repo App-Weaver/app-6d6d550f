@@ -2,22 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
+  CloudSun,
   Droplets,
-  GripVertical,
-  Lamp,
-  Lock,
+  Moon,
   Plus,
-  Sparkles,
   Sprout,
   Sun,
+  SunDim,
 } from "lucide-react";
+import { getAmbientLightingTheme, getTimeOfDayPhase } from "@/lib/ambient-lighting";
 import { getBloomColor, getSpecies, type LightPosition } from "@/lib/orchid-catalog";
 import {
   canPropagateOrchid,
-  getCosmeticById,
   getPropagationStageLabel,
-  GREENHOUSE_SPOTS,
-  type GreenhouseSpot,
 } from "@/lib/orchid-session";
 import {
   getPlantIssues,
@@ -30,16 +28,27 @@ import { OrchidIllustration } from "./orchid-illustration";
 
 interface GreenhouseViewProps {
   garden: GardenState;
-  bloomingCount: number;
-  onPlaceOrchid: (plantId: string, spotId: string) => void;
+  nowMs: number;
+  onChangeLight: (plantId: string, lightPosition: LightPosition) => void;
   onStartPropagation: (parentPlantId: string) => void;
   onCarePropagation: (cuttingId: string) => void;
   onCancelPropagation: (cuttingId: string) => void;
   onPotPropagation: (cuttingId: string, nickname?: string) => void;
   onSelectOrchid: (plantId: string) => void;
   onAddOrchid: () => void;
-  onOpenPollinate: () => void;
+  onBackToGarden: () => void;
 }
+
+const LIGHT_OPTIONS: {
+  id: LightPosition;
+  label: string;
+  fullLabel: string;
+  icon: typeof Sun;
+}[] = [
+  { id: "shade", label: "Shade", fullLabel: "Soft Shade", icon: SunDim },
+  { id: "indirect", label: "Indirect", fullLabel: "Indirect Light", icon: CloudSun },
+  { id: "bright", label: "Bright", fullLabel: "Bright Light", icon: Sun },
+];
 
 const LIGHT_TEXT: Record<LightPosition, string> = {
   bright: "Bright Light",
@@ -47,86 +56,52 @@ const LIGHT_TEXT: Record<LightPosition, string> = {
   shade: "Soft Shade",
 };
 
-function resolvePlantSpotId(plant: OrchidPlant, unlockedSpotIds: Set<string>): string {
-  if (plant.spotId && unlockedSpotIds.has(plant.spotId)) {
-    return plant.spotId;
+function lightCardBackdrop(light: LightPosition): string {
+  if (light === "bright") {
+    return "bg-gradient-to-b from-[#FEF8E2]/90 via-white/95 to-[#FBF7EC]/95";
   }
-  if (plant.lightPosition === "shade" && unlockedSpotIds.has("fern-shelf")) {
-    return "fern-shelf";
+  if (light === "shade") {
+    return "bg-gradient-to-b from-[#E8F2EC]/90 via-white/95 to-[#F2F7F4]/95";
   }
-  if (plant.lightPosition === "bright") {
-    if (unlockedSpotIds.has("sunlit-glass")) return "sunlit-glass";
-    if (unlockedSpotIds.has("amber-lamp")) return "amber-lamp";
-  }
-  return "east-sill";
+  return "bg-gradient-to-b from-[#F5F8F4]/90 via-white/95 to-[#FAF9F4]/95";
 }
 
-function spotVisualBackdrop(spot: GreenhouseSpot): string {
-  if (spot.kind === "lamp") {
-    return "bg-gradient-to-b from-[#FDF3DE]/95 via-[#FBF7EC]/95 to-[#EFE6D2]/95";
-  }
-  if (spot.lightPosition === "bright") {
-    return "bg-gradient-to-b from-[#FEF8E2]/95 via-[#FCFBF3]/95 to-[#EFECE1]/95";
-  }
-  if (spot.lightPosition === "shade") {
-    return "bg-gradient-to-b from-[#E6F0EA]/95 via-[#F2F7F4]/95 to-[#E5ECE7]/95";
-  }
-  return "bg-gradient-to-b from-[#F5F8F4]/95 via-[#FAFBF8]/95 to-[#EEECE3]/95";
-}
-
-function shelfLedgeStyle(spot: GreenhouseSpot): string {
-  if (spot.kind === "lamp") {
-    return "from-[#B58958] via-[#9C7043] to-[#7F5831]";
-  }
-  if (spot.kind === "shelf") {
-    return "from-[#A9825A] via-[#8F6A44] to-[#735232]";
-  }
-  return "from-[#E6DFD1] via-[#D5CCBC] to-[#BDB3A2]";
-}
-
-function lightFitLabel(plant: OrchidPlant, spotLight: LightPosition): {
+function lightFitLabel(plant: OrchidPlant): {
   text: string;
   ideal: boolean;
 } {
   const sp = getSpecies(plant.speciesId);
-  if (sp.idealLight === spotLight) {
+  if (sp.idealLight === plant.lightPosition) {
     return { text: "Ideal light", ideal: true };
   }
   return { text: `Prefers ${LIGHT_TEXT[sp.idealLight]}`, ideal: false };
 }
 
-interface DragState {
-  plantId: string;
-  startX: number;
-  startY: number;
-  currentX: number;
-  currentY: number;
-  active: boolean;
-}
-
 export function GreenhouseView({
   garden,
-  bloomingCount,
-  onPlaceOrchid,
+  nowMs,
+  onChangeLight,
   onStartPropagation,
   onCarePropagation,
   onCancelPropagation,
   onPotPropagation,
   onSelectOrchid,
   onAddOrchid,
-  onOpenPollinate,
+  onBackToGarden,
 }: GreenhouseViewProps) {
-  const [section, setSection] = useState<"shelves" | "propagation">("shelves");
-  const [dragState, setDragState] = useState<DragState | null>(null);
-  const [hoveredSpotId, setHoveredSpotId] = useState<string | null>(null);
+  const [section, setSection] = useState<"lighting" | "cuttings">("lighting");
   const [zoomingPlantId, setZoomingPlantId] = useState<string | null>(null);
   const [potNicknameByCutting, setPotNicknameByCutting] = useState<Record<string, string>>({});
   const zoomTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const unlockedSpotIds = new Set(garden.unlockedSpotIds ?? ["east-sill", "fern-shelf"]);
   const propagations = garden.propagations ?? [];
   const isConservatoryFull = garden.orchids.length >= MAX_GARDEN_ORCHIDS;
   const isTrayFull = propagations.length >= 4;
+
+  const ambientTheme = getAmbientLightingTheme(getTimeOfDayPhase(nowMs), "indirect");
+  const idealCount = garden.orchids.filter(
+    (o) => getSpecies(o.speciesId).idealLight === o.lightPosition,
+  ).length;
 
   useEffect(() => {
     return () => {
@@ -144,350 +119,208 @@ export function GreenhouseView({
     zoomTimerRef.current = setTimeout(() => {
       setZoomingPlantId(null);
       onSelectOrchid(plantId);
-    }, 220);
+    }, 180);
   }
-
-  function findSpotUnderPoint(clientX: number, clientY: number): string | null {
-    const els = document.elementsFromPoint(clientX, clientY);
-    for (const el of els) {
-      const spotEl = el.closest?.("[data-spot-id]") as HTMLElement | null;
-      if (spotEl?.dataset.spotId && spotEl.dataset.spotUnlocked === "true") {
-        return spotEl.dataset.spotId;
-      }
-    }
-    return null;
-  }
-
-  function handleOrchidPointerDown(e: React.PointerEvent, plantId: string) {
-    if (e.button !== 0 && e.pointerType === "mouse") return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    setDragState({
-      plantId,
-      startX: e.clientX,
-      startY: e.clientY,
-      currentX: e.clientX,
-      currentY: e.clientY,
-      active: false,
-    });
-  }
-
-  function handleOrchidPointerMove(e: React.PointerEvent) {
-    if (!dragState) return;
-    const dx = e.clientX - dragState.startX;
-    const dy = e.clientY - dragState.startY;
-    const dist = Math.hypot(dx, dy);
-    const active = dragState.active || dist > 10;
-
-    setDragState((prev) =>
-      prev
-        ? {
-            ...prev,
-            currentX: e.clientX,
-            currentY: e.clientY,
-            active,
-          }
-        : null,
-    );
-
-    if (active) {
-      setHoveredSpotId(findSpotUnderPoint(e.clientX, e.clientY));
-    }
-  }
-
-  function handleOrchidPointerUp(e: React.PointerEvent, plantId: string) {
-    if (!dragState) return;
-    const wasDrag = dragState.active;
-    const targetSpot = wasDrag ? findSpotUnderPoint(e.clientX, e.clientY) : null;
-
-    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
-      try {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      } catch {
-        // ignore
-      }
-    }
-
-    setDragState(null);
-    setHoveredSpotId(null);
-
-    if (wasDrag) {
-      if (targetSpot) {
-        onPlaceOrchid(plantId, targetSpot);
-      }
-      return;
-    }
-
-    // Simple click/tap: zoom in to view this orchid full screen
-    triggerZoomSelect(plantId);
-  }
-
-  function handleOrchidPointerCancel() {
-    setDragState(null);
-    setHoveredSpotId(null);
-  }
-
-  const draggedPlant = dragState?.active
-    ? garden.orchids.find((o) => o.id === dragState.plantId) ?? null
-    : null;
-  const draggedSpecies = draggedPlant ? getSpecies(draggedPlant.speciesId) : null;
-  const draggedColor =
-    draggedPlant && draggedPlant.stage === "bloom"
-      ? getBloomColor(draggedPlant.speciesId, draggedPlant.revealedColorId)
-      : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-2 pt-2 pb-24">
-      {/* Greenhouse Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-[#1C2521]">
-            Greenhouse{" "}
-            <span className="font-mono text-sm font-normal text-[#617068]">
-              ({garden.orchids.length}/{MAX_GARDEN_ORCHIDS})
-            </span>
-          </h2>
-          <p className="text-xs text-[#617068]">
-            Drag any orchid between locations, or tap an orchid to zoom in full screen.
-          </p>
-        </div>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pt-1 pb-24">
+      {/* Greenhouse Lighting Conditions Summary */}
+      <section
+        aria-label="Greenhouse lighting conditions"
+        className="rounded-3xl border border-[#E6E2D8] bg-white/92 p-4 shadow-xs backdrop-blur-xs"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-1.5">
+              {ambientTheme.isEvening ? (
+                <Moon className="h-4 w-4" style={{ color: ambientTheme.accentColor }} />
+              ) : (
+                <Sun className="h-4 w-4" style={{ color: ambientTheme.accentColor }} />
+              )}
+              <span className="text-xs font-semibold text-[#2F5D50]">{ambientTheme.label}</span>
+              <span className="text-xs text-[#7A8880]">·</span>
+              <span className="text-xs text-[#52605A]">
+                {idealCount}/{garden.orchids.length} in ideal light
+              </span>
+            </div>
+            <h2 className="mt-1 text-lg font-semibold tracking-tight text-[#1C2521]">
+              Greenhouse{" "}
+              <span className="font-mono text-sm font-normal text-[#617068]">
+                ({garden.orchids.length}/{MAX_GARDEN_ORCHIDS})
+              </span>
+            </h2>
+            <p className="mt-0.5 text-xs text-[#52605A]">
+              Adjust each orchid&apos;s light level directly, or tap a plant to tend it in your
+              Garden.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {bloomingCount >= 2 && (
-            <button
-              type="button"
-              onClick={onOpenPollinate}
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#DEC2D5] bg-[#F8EDF4] px-3 text-xs font-semibold text-[#7D3A69] transition hover:bg-[#F2DFEC] active:scale-95"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Pollinate
-            </button>
-          )}
           {!isConservatoryFull ? (
             <button
               type="button"
               onClick={onAddOrchid}
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#CBE0D6] bg-[#EDF6F1] px-3 text-xs font-semibold text-[#2F5D50] transition hover:bg-[#DFEFE6] active:scale-95"
+              className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#CBE0D6] bg-[#EDF6F1] px-3.5 text-xs font-semibold text-[#2F5D50] transition hover:bg-[#DFEFE6] active:scale-95"
             >
               <Plus className="h-3.5 w-3.5" />
-              Adopt
+              Adopt Orchid
             </button>
           ) : (
-            <span className="inline-flex min-h-[36px] items-center rounded-full border border-[#EEDCA8] bg-[#FDF9EC] px-3 text-xs font-semibold text-[#7D520D]">
+            <span className="inline-flex min-h-[38px] items-center rounded-full border border-[#EEDCA8] bg-[#FDF9EC] px-3 text-xs font-semibold text-[#7D520D]">
               {MAX_GARDEN_ORCHIDS}/{MAX_GARDEN_ORCHIDS} spots full
             </span>
           )}
+        </div>
+
+        {/* Section Switcher */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <div
             role="tablist"
             aria-label="Greenhouse sections"
-            className="inline-flex rounded-full border border-[#E6E2D8] bg-white/90 p-0.5"
+            className="inline-flex rounded-full border border-[#E6E2D8] bg-[#F8F6F1] p-0.5"
           >
             <button
               type="button"
               role="tab"
-              aria-selected={section === "shelves"}
-              onClick={() => setSection("shelves")}
-              className={`min-h-[34px] rounded-full px-3 text-xs font-semibold transition ${
-                section === "shelves"
+              aria-selected={section === "lighting"}
+              onClick={() => setSection("lighting")}
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition ${
+                section === "lighting"
                   ? "bg-[#2F5D50] text-white shadow-xs"
                   : "text-[#4A5B52] hover:text-[#1C2521]"
               }`}
             >
-              Layout
+              <Sun className="h-3.5 w-3.5" />
+              Light Levels
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={section === "propagation"}
-              onClick={() => setSection("propagation")}
-              className={`min-h-[34px] rounded-full px-3 text-xs font-semibold transition ${
-                section === "propagation"
+              aria-selected={section === "cuttings"}
+              onClick={() => setSection("cuttings")}
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition ${
+                section === "cuttings"
                   ? "bg-[#2F5D50] text-white shadow-xs"
                   : "text-[#4A5B52] hover:text-[#1C2521]"
               }`}
             >
+              <Sprout className="h-3.5 w-3.5" />
               Cuttings{propagations.length > 0 ? ` (${propagations.length})` : ""}
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={onBackToGarden}
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#E6E2D8] bg-white px-3 text-xs font-semibold text-[#3C4A44] transition hover:bg-[#F3EFE6] active:scale-95"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Garden
+          </button>
         </div>
-      </div>
+      </section>
 
-      {section === "shelves" ? (
-        <div className="flex flex-col gap-3.5">
-          {GREENHOUSE_SPOTS.map((spot) => {
-            const unlocked = unlockedSpotIds.has(spot.id);
-            const placed = garden.orchids.filter(
-              (o) => resolvePlantSpotId(o, unlockedSpotIds) === spot.id,
-            );
-            const spotDecorId = garden.spotDecor?.[spot.id];
-            const spotDecor = getCosmeticById(spotDecorId);
-            const isDropTarget = Boolean(dragState?.active && hoveredSpotId === spot.id && unlocked);
-
-            if (!unlocked) {
-              return (
-                <section
-                  key={spot.id}
-                  data-spot-id={spot.id}
-                  data-spot-unlocked="false"
-                  className="flex flex-col justify-between rounded-3xl border border-dashed border-[#D6D1C6] bg-[#F5F2EB]/75 px-4 py-3.5 opacity-85"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#526059]">
-                      <Lock className="h-3.5 w-3.5 text-[#7A847E]" />
-                      {spot.name}
-                    </span>
-                    <span className="rounded-full bg-[#EAE6DC] px-2.5 py-0.5 text-[10px] font-semibold text-[#526059]">
-                      {LIGHT_TEXT[spot.lightPosition]}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-[#6B7770]">{spot.description}</p>
-                  <p className="mt-2.5 inline-flex self-start rounded-xl bg-white/80 px-3 py-1.5 text-[11px] font-medium text-[#46564D]">
-                    Unlock: {spot.unlockLabel}
-                  </p>
-                </section>
-              );
-            }
+      {section === "lighting" ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {garden.orchids.map((plant) => {
+            const sp = getSpecies(plant.speciesId);
+            const color =
+              plant.stage === "bloom"
+                ? getBloomColor(plant.speciesId, plant.revealedColorId)
+                : null;
+            const fit = lightFitLabel(plant);
+            const badge = getPlantStatusBadge(plant);
+            const isZooming = zoomingPlantId === plant.id;
 
             return (
-              <section
-                key={spot.id}
-                data-spot-id={spot.id}
-                data-spot-unlocked="true"
-                aria-label={`${spot.name}, ${LIGHT_TEXT[spot.lightPosition]}`}
-                className={`relative overflow-hidden rounded-3xl border transition-all duration-200 ${spotVisualBackdrop(spot)} ${
-                  isDropTarget
-                    ? "scale-[1.01] border-[#2F5D50] ring-2 ring-[#2F5D50]/35 shadow-md"
-                    : dragState?.active
-                      ? "border-[#2F5D50]/45 border-dashed"
-                      : "border-[#E4DFD4] shadow-xs"
-                }`}
+              <article
+                key={plant.id}
+                className={`flex flex-col justify-between rounded-3xl border border-[#E6E2D8] p-3.5 shadow-xs transition-all duration-200 ${lightCardBackdrop(
+                  plant.lightPosition,
+                )} ${isZooming ? "scale-105 opacity-0" : ""}`}
               >
-                {/* Location Header */}
-                <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-1">
-                  <div className="min-w-0">
-                    <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#1C2521]">
-                      {spot.kind === "lamp" ? (
-                        <Lamp className="h-4 w-4 shrink-0 text-[#C98A2E]" />
-                      ) : (
-                        <Sun className="h-4 w-4 shrink-0 text-[#2F5D50]" />
-                      )}
-                      <span className="truncate">{spot.name}</span>
-                    </h3>
-                    <p className="text-[11px] text-[#617068]">
-                      {spot.description}
-                      {spotDecor && spotDecor.id !== "decor-none"
-                        ? ` · Decor: ${spotDecor.name}`
-                        : ""}
-                    </p>
+                {/* Tappable Orchid Preview -> opens plant in Garden */}
+                <button
+                  type="button"
+                  onClick={() => triggerZoomSelect(plant.id)}
+                  aria-label={`Open ${plant.nickname} (${sp.commonName}) in Garden`}
+                  className="flex w-full items-center gap-3 rounded-2xl p-1 text-left transition hover:bg-white/60 active:scale-[0.99]"
+                >
+                  <div className="flex shrink-0 items-center justify-center rounded-2xl bg-white/75 p-1">
+                    <OrchidIllustration
+                      silhouette={sp.silhouette}
+                      stage={plant.stage}
+                      stageProgress={plant.stageProgress}
+                      health={plant.health}
+                      lightPosition={plant.lightPosition}
+                      issues={getPlantIssues(plant)}
+                      revealedColor={color}
+                      reducedMotion={garden.reducedMotion}
+                      potId={plant.potId}
+                      mountId={plant.mountId}
+                      decorId={
+                        plant.decorId ??
+                        (plant.spotId ? garden.spotDecor?.[plant.spotId] : undefined)
+                      }
+                      facing={plant.facing}
+                      size="sm"
+                    />
                   </div>
-                  <span className="shrink-0 rounded-full border border-[#D8E5DD] bg-white/85 px-2.5 py-0.5 text-[10px] font-semibold text-[#2F5D50]">
-                    {LIGHT_TEXT[spot.lightPosition]}
-                  </span>
-                </div>
-
-                {/* Visual Shelf Stage with Draggable Orchid Artwork */}
-                <div className="relative px-3 pt-2 pb-1">
-                  {placed.length > 0 ? (
-                    <div className="flex flex-wrap items-end justify-start gap-2 sm:gap-3">
-                      {placed.map((plant) => {
-                        const sp = getSpecies(plant.speciesId);
-                        const color =
-                          plant.stage === "bloom"
-                            ? getBloomColor(plant.speciesId, plant.revealedColorId)
-                            : null;
-                        const fit = lightFitLabel(plant, spot.lightPosition);
-                        const badge = getPlantStatusBadge(plant);
-                        const isBeingDragged = dragState?.active && dragState.plantId === plant.id;
-                        const isZooming = zoomingPlantId === plant.id;
-
-                        return (
-                          <div
-                            key={plant.id}
-                            role="button"
-                            tabIndex={0}
-                            aria-label={`${plant.nickname} (${sp.commonName}), ${fit.text}. Press Enter to view full screen, or drag to another location.`}
-                            onPointerDown={(e) => handleOrchidPointerDown(e, plant.id)}
-                            onPointerMove={handleOrchidPointerMove}
-                            onPointerUp={(e) => handleOrchidPointerUp(e, plant.id)}
-                            onPointerCancel={handleOrchidPointerCancel}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                triggerZoomSelect(plant.id);
-                              }
-                            }}
-                            style={{ touchAction: "none" }}
-                            className={`group relative flex w-[132px] cursor-grab flex-col items-center rounded-2xl px-1.5 pt-1 pb-2 text-center select-none transition-all duration-200 active:cursor-grabbing sm:w-[146px] ${
-                              isZooming
-                                ? "z-20 scale-110 opacity-0"
-                                : isBeingDragged
-                                  ? "scale-95 opacity-30"
-                                  : "hover:bg-white/60 hover:shadow-xs"
-                            }`}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="absolute top-1.5 right-1.5 rounded-full bg-white/75 p-0.5 text-[#7A8880] opacity-65 transition group-hover:opacity-100"
-                            >
-                              <GripVertical className="h-3 w-3" />
-                            </span>
-
-                            <OrchidIllustration
-                              silhouette={sp.silhouette}
-                              stage={plant.stage}
-                              stageProgress={plant.stageProgress}
-                              health={plant.health}
-                              lightPosition={spot.lightPosition}
-                              issues={getPlantIssues(plant)}
-                              revealedColor={color}
-                              reducedMotion={garden.reducedMotion}
-                              potId={plant.potId}
-                              mountId={plant.mountId}
-                              decorId={plant.decorId ?? spotDecorId}
-                              facing={plant.facing}
-                              size="sm"
-                            />
-
-                            <div className="-mt-1 w-full rounded-xl border border-[#EAE5DA] bg-white/90 px-2 py-1 shadow-2xs backdrop-blur-xs">
-                              <p className="truncate text-xs font-semibold text-[#1C2521]">
-                                {plant.nickname}
-                              </p>
-                              <p
-                                className={`truncate text-[10px] font-medium ${
-                                  fit.ideal ? "text-[#2F5D50]" : "text-[#9A6512]"
-                                }`}
-                              >
-                                {fit.text} · {badge.label}
-                              </p>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="flex min-h-[104px] items-center justify-center rounded-2xl border border-dashed border-[#D8D3C6] bg-white/40 px-4 text-center">
-                      <p className="text-xs font-medium text-[#6B7770]">
-                        {isDropTarget
-                          ? `Release to place on ${spot.name}`
-                          : "Open space — drag any orchid here"}
-                      </p>
-                    </div>
-                  )}
-
-                  {isDropTarget && placed.length > 0 && (
-                    <div className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-2xl bg-[#2F5D50]/12 backdrop-blur-[1px]">
-                      <span className="rounded-full bg-[#2F5D50] px-3 py-1 text-xs font-semibold text-white shadow-sm">
-                        Drop on {spot.name}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-[#1C2521]">
+                      {plant.nickname}
+                    </p>
+                    <p className="truncate text-xs text-[#52605A]">{sp.commonName}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          fit.ideal
+                            ? "bg-[#EAF4EE] text-[#265244]"
+                            : "bg-[#FDF7E7] text-[#8E5D0E]"
+                        }`}
+                      >
+                        {fit.text}
+                      </span>
+                      <span className="rounded-full border border-[#E6E2D8] bg-white/85 px-2 py-0.5 text-[10px] font-medium text-[#52605A]">
+                        {badge.label}
                       </span>
                     </div>
-                  )}
-                </div>
+                  </div>
+                </button>
 
-                {/* Visual Shelf / Sill Ledge */}
-                <div
-                  aria-hidden="true"
-                  className={`h-3 w-full bg-gradient-to-b shadow-inner ${shelfLedgeStyle(spot)}`}
-                />
-              </section>
+                {/* Simple Per-Plant Light Level Control */}
+                <div className="mt-3 border-t border-[#ECE7DC] pt-2.5">
+                  <p className="mb-1.5 text-[11px] font-medium text-[#52605A]">Light level</p>
+                  <div
+                    role="group"
+                    aria-label={`Light level for ${plant.nickname}`}
+                    className="grid grid-cols-3 gap-1.5"
+                  >
+                    {LIGHT_OPTIONS.map((opt) => {
+                      const Icon = opt.icon;
+                      const active = plant.lightPosition === opt.id;
+                      const isIdeal = sp.idealLight === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => onChangeLight(plant.id, opt.id)}
+                          className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold transition active:scale-95 ${
+                            active
+                              ? isIdeal
+                                ? "border-[#2F5D50] bg-[#2F5D50] text-white shadow-xs"
+                                : "border-[#C88A2B] bg-[#C88A2B] text-white shadow-xs"
+                              : "border-[#E4DFD4] bg-white/90 text-[#4A5B52] hover:border-[#C5DBD0] hover:bg-[#F3F8F5]"
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5 shrink-0" />
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </article>
             );
           })}
         </div>
@@ -503,8 +336,8 @@ export function GreenhouseView({
               </strong>{" "}
               You can still root cuttings in the moss tray, and when you&apos;re ready to pot one
               (or adopt a new orchid), open any plant&apos;s{" "}
-              <strong className="font-semibold">Check-Up</strong> menu on the Garden screen to
-              retire it and free up a spot. Your collection progress stays saved.
+              <strong className="font-semibold">Details</strong> menu on the Garden screen to retire
+              it and free up a spot. Your collection progress stays saved.
             </div>
           )}
 
@@ -519,7 +352,7 @@ export function GreenhouseView({
           )}
 
           {/* Active cuttings */}
-          <div className="rounded-2xl border border-[#E6E2D8] bg-white/92 p-4">
+          <div className="rounded-3xl border border-[#E6E2D8] bg-white/92 p-4">
             <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#1C2521]">
               <Sprout className="h-4 w-4 text-[#2C5E4F]" />
               Developing Cuttings ({propagations.length})
@@ -611,7 +444,7 @@ export function GreenhouseView({
                           {isConservatoryFull && (
                             <p className="text-[11px] font-medium text-[#8E5D0E]">
                               All {MAX_GARDEN_ORCHIDS} orchid spots are full — retire an orchid via
-                              its Check-Up menu on the Garden screen to pot this cutting.
+                              its Details menu on the Garden screen to pot this cutting.
                             </p>
                           )}
                         </div>
@@ -640,7 +473,7 @@ export function GreenhouseView({
           </div>
 
           {/* Eligible parent orchids */}
-          <div className="rounded-2xl border border-[#E6E2D8] bg-white/92 p-4">
+          <div className="rounded-3xl border border-[#E6E2D8] bg-white/92 p-4">
             <h3 className="text-sm font-semibold text-[#1C2521]">Take a Gentle Cutting</h3>
             <p className="mt-0.5 text-xs text-[#617068]">
               Taking a cutting leaves the parent orchid&apos;s health, stage, and bloom record
@@ -677,36 +510,6 @@ export function GreenhouseView({
                 );
               })}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Floating Drag Ghost following pointer */}
-      {dragState?.active && draggedPlant && draggedSpecies && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 drop-shadow-xl"
-          style={{ left: dragState.currentX, top: dragState.currentY }}
-        >
-          <div className="flex flex-col items-center rounded-2xl border border-[#2F5D50]/35 bg-white/90 px-2.5 py-1.5 backdrop-blur-md">
-            <OrchidIllustration
-              silhouette={draggedSpecies.silhouette}
-              stage={draggedPlant.stage}
-              stageProgress={draggedPlant.stageProgress}
-              health={draggedPlant.health}
-              lightPosition={draggedPlant.lightPosition}
-              issues={getPlantIssues(draggedPlant)}
-              revealedColor={draggedColor}
-              reducedMotion
-              potId={draggedPlant.potId}
-              mountId={draggedPlant.mountId}
-              decorId={draggedPlant.decorId}
-              facing={draggedPlant.facing}
-              size="sm"
-            />
-            <span className="-mt-1 text-[11px] font-semibold text-[#1C2521]">
-              {draggedPlant.nickname}
-            </span>
           </div>
         </div>
       )}
