@@ -7,6 +7,7 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Cloud,
   CloudOff,
   Droplets,
@@ -176,6 +177,8 @@ export function OrchidariumApp({
   const [showDiagnosis, setShowDiagnosis] = useState(false);
   const [showPollinate, setShowPollinate] = useState(false);
   const [showStyleModal, setShowStyleModal] = useState(false);
+  const [careMenuOpen, setCareMenuOpen] = useState(false);
+  const careTrayRef = useRef<HTMLDivElement | null>(null);
   const [onboardingStep, setOnboardingStep] = useState<1 | 2>(1);
   const [syncState, setSyncState] = useState<"local" | "syncing" | "synced" | "offline">(
     canSyncCloud ? "syncing" : "local",
@@ -412,6 +415,11 @@ export function OrchidariumApp({
       }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "Escape" && careMenuOpen) {
+        e.preventDefault();
+        setCareMenuOpen(false);
+        return;
+      }
       if (e.key === "Escape" && showGreenhouse) {
         e.preventDefault();
         setShowGreenhouse(false);
@@ -420,11 +428,13 @@ export function OrchidariumApp({
       if (e.key === "1") {
         setActiveTab("garden");
         setShowGreenhouse(false);
+        setCareMenuOpen(false);
         return;
       }
       if (e.key === "2") {
         setActiveTab("collection");
         setShowGreenhouse(false);
+        setCareMenuOpen(false);
         return;
       }
       if (activeTab !== "garden" || showGreenhouse) return;
@@ -441,6 +451,7 @@ export function OrchidariumApp({
   }, [
     activeTab,
     awaySummary,
+    careMenuOpen,
     discoveryQueue.length,
     goNext,
     goPrev,
@@ -450,6 +461,17 @@ export function OrchidariumApp({
     showStyleModal,
     sessionReward,
   ]);
+
+  useEffect(() => {
+    if (!careMenuOpen) return;
+    function onPointerDownOutside(e: PointerEvent) {
+      if (careTrayRef.current && !careTrayRef.current.contains(e.target as Node)) {
+        setCareMenuOpen(false);
+      }
+    }
+    window.addEventListener("pointerdown", onPointerDownOutside);
+    return () => window.removeEventListener("pointerdown", onPointerDownOutside);
+  }, [careMenuOpen]);
 
   const handleCare = useCallback(
     (action: CareActionType, lightPosition?: LightPosition) => {
@@ -828,7 +850,7 @@ export function OrchidariumApp({
       <main
         className={`mx-auto flex w-full flex-1 flex-col ${
           activeTab === "garden" && !showGreenhouse
-            ? "max-w-2xl px-3 pt-2 pb-64"
+            ? "max-w-2xl px-3 pt-2 pb-40"
             : "max-w-2xl px-4 pt-3 pb-24"
         }`}
       >
@@ -868,7 +890,7 @@ export function OrchidariumApp({
                       {onboardingStep === 1 ? "Step 1/2: " : "Step 2/2: "}
                     </strong>
                     {onboardingStep === 1
-                      ? "Tap Water below to tend your first Moth Orchid."
+                      ? "Tap Care below, then Water to tend your first Moth Orchid."
                       : "Steady care grows Leaves → Spike → Buds → Bloom to reveal a surprise color!"}
                   </p>
                   <button
@@ -1086,9 +1108,12 @@ export function OrchidariumApp({
         )}
       </main>
 
-      {/* Always-Visible Bottom Vitals & Care Controls Tray (Garden view only) */}
+      {/* Bottom Vitals & Expandable Care Menu Tray (Garden view only) */}
       {hydrated && activeTab === "garden" && !showGreenhouse && (
-        <div className="pointer-events-none fixed right-0 bottom-[58px] left-0 z-30 px-2.5 pb-1.5">
+        <div
+          ref={careTrayRef}
+          className="pointer-events-none fixed right-0 bottom-[58px] left-0 z-30 px-2.5 pb-1.5"
+        >
           <div className="pointer-events-auto mx-auto flex max-w-lg flex-col items-center gap-1.5">
             {/* Ephemeral Care Toast */}
             {feedback && (
@@ -1106,9 +1131,108 @@ export function OrchidariumApp({
               </div>
             )}
 
-            {/* Unified Vitals + Care Controls Panel */}
+            {/* Expandable Care Options Menu */}
+            {careMenuOpen && (
+              <section
+                id="orchid-care-menu"
+                aria-label="Orchid care options"
+                className={`${
+                  garden.reducedMotion ? "" : "animate-notice-in"
+                } w-full rounded-3xl border border-[#D8E5DE] bg-white/96 p-3 shadow-xl backdrop-blur-md`}
+              >
+                <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
+                  <span className="text-[11px] font-semibold tracking-wide text-[#2F5D50] uppercase">
+                    Care for {currentPlant.nickname}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCareMenuOpen(false)}
+                    className="rounded-full px-2 py-0.5 text-[11px] font-medium text-[#52605A] transition hover:bg-[#F3F0E8] hover:text-[#1C2521]"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                {/* Standard Care Actions Row */}
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      { id: "water", label: "Water", icon: Droplets, accent: "text-[#2D6E82]" },
+                      { id: "mist", label: "Mist", icon: Wind, accent: "text-[#427D8F]" },
+                      { id: "feed", label: "Feed", icon: Sparkles, accent: "text-[#B57B1B]" },
+                      { id: "repot", label: "Repot", icon: Shovel, accent: "text-[#7A543E]" },
+                    ] as const
+                  ).map((btn) => {
+                    const Icon = btn.icon;
+                    const remMs = getActionCooldownRemainingMs(currentPlant, btn.id, nowMs);
+                    const cooling = remMs > 0;
+                    const secs = Math.ceil(remMs / 1000);
+                    return (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        disabled={cooling}
+                        onClick={() => handleCare(btn.id)}
+                        aria-label={cooling ? `${btn.label} ready in ${secs}s` : btn.label}
+                        className={`flex min-h-[44px] items-center justify-center gap-1 rounded-2xl border px-2 py-2 text-xs font-semibold transition active:scale-95 ${
+                          cooling
+                            ? "cursor-not-allowed border-[#EDE9DF] bg-[#F3F0E8] text-[#8E9893]"
+                            : "border-[#E6E2D8] bg-[#F8F6F1] text-[#1C2521] hover:border-[#C5DBD0] hover:bg-[#EAF4EE]"
+                        }`}
+                      >
+                        <Icon
+                          className={`h-3.5 w-3.5 shrink-0 ${cooling ? "text-[#A0AAA4]" : btn.accent}`}
+                        />
+                        <span className="truncate">{cooling ? `${secs}s` : btn.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Window Light Selector + Ambient Time-of-Day */}
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl bg-[#F8F6F1] px-2 py-1.5">
+                  <span className="flex items-center gap-1.5 pl-1 text-[11px] font-medium text-[#52605A]">
+                    {ambientLighting.isEvening ? (
+                      <Moon
+                        className="h-3.5 w-3.5 shrink-0"
+                        style={{ color: ambientLighting.accentColor }}
+                      />
+                    ) : (
+                      <Sun
+                        className="h-3.5 w-3.5 shrink-0"
+                        style={{ color: ambientLighting.accentColor }}
+                      />
+                    )}
+                    <span className="truncate">{ambientLighting.label}</span>
+                  </span>
+                  <div className="flex gap-1">
+                    {(["shade", "indirect", "bright"] as LightPosition[]).map((pos) => {
+                      const active = currentPlant.lightPosition === pos;
+                      return (
+                        <button
+                          key={pos}
+                          type="button"
+                          onClick={() => handleCare("light", pos)}
+                          className={`min-h-[32px] rounded-xl px-2.5 py-1 text-[11px] font-semibold capitalize transition active:scale-95 ${
+                            active
+                              ? lightRel === "ideal"
+                                ? "bg-[#2F5D50] text-white shadow-xs"
+                                : "bg-[#C88A2B] text-white shadow-xs"
+                              : "text-[#52605A] hover:bg-[#EDE9DF]"
+                          }`}
+                        >
+                          {pos}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Compact Vitals + Action Bar */}
             <section
-              aria-label="Orchid vitals and care controls"
+              aria-label="Orchid vitals and quick actions"
               className="w-full rounded-3xl border border-[#E2DDD1]/90 bg-white/92 p-2.5 shadow-lg backdrop-blur-md"
             >
               {/* Always-Visible 4 Vital Meters */}
@@ -1168,85 +1292,34 @@ export function OrchidariumApp({
                 ))}
               </div>
 
-              {/* Care Actions Row (unchanged behavior, wording, and prominence) */}
-              <div className="mt-2 grid grid-cols-4 gap-1.5">
-                {(
-                  [
-                    { id: "water", label: "Water", icon: Droplets, accent: "text-[#2D6E82]" },
-                    { id: "mist", label: "Mist", icon: Wind, accent: "text-[#427D8F]" },
-                    { id: "feed", label: "Feed", icon: Sparkles, accent: "text-[#B57B1B]" },
-                    { id: "repot", label: "Repot", icon: Shovel, accent: "text-[#7A543E]" },
-                  ] as const
-                ).map((btn) => {
-                  const Icon = btn.icon;
-                  const remMs = getActionCooldownRemainingMs(currentPlant, btn.id, nowMs);
-                  const cooling = remMs > 0;
-                  const secs = Math.ceil(remMs / 1000);
-                  return (
-                    <button
-                      key={btn.id}
-                      type="button"
-                      disabled={cooling}
-                      onClick={() => handleCare(btn.id)}
-                      aria-label={cooling ? `${btn.label} ready in ${secs}s` : btn.label}
-                      className={`flex min-h-[38px] items-center justify-center gap-1 rounded-2xl border px-2 py-2 text-xs font-semibold transition active:scale-95 ${
-                        cooling
-                          ? "cursor-not-allowed border-[#EDE9DF] bg-[#F3F0E8] text-[#8E9893]"
-                          : "border-[#E6E2D8] bg-[#F8F6F1] text-[#1C2521] hover:border-[#C5DBD0] hover:bg-[#EAF4EE]"
-                      }`}
-                    >
-                      <Icon className={`h-3.5 w-3.5 shrink-0 ${cooling ? "text-[#A0AAA4]" : btn.accent}`} />
-                      <span className="truncate">{cooling ? `${secs}s` : btn.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Compact Always-Visible Window Light Selector + Ambient Time-of-Day */}
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl bg-[#F8F6F1] px-2 py-1">
-                <span className="flex items-center gap-1.5 pl-1 text-[11px] font-medium text-[#52605A]">
-                  {ambientLighting.isEvening ? (
-                    <Moon
-                      className="h-3.5 w-3.5 shrink-0"
-                      style={{ color: ambientLighting.accentColor }}
-                    />
-                  ) : (
-                    <Sun
-                      className="h-3.5 w-3.5 shrink-0"
-                      style={{ color: ambientLighting.accentColor }}
-                    />
-                  )}
-                  <span className="truncate">{ambientLighting.label}</span>
-                </span>
-                <div className="flex gap-1">
-                  {(["shade", "indirect", "bright"] as LightPosition[]).map((pos) => {
-                    const active = currentPlant.lightPosition === pos;
-                    return (
-                      <button
-                        key={pos}
-                        type="button"
-                        onClick={() => handleCare("light", pos)}
-                        className={`rounded-xl px-2.5 py-1 text-[11px] font-semibold capitalize transition active:scale-95 ${
-                          active
-                            ? lightRel === "ideal"
-                              ? "bg-[#2F5D50] text-white shadow-xs"
-                              : "bg-[#C88A2B] text-white shadow-xs"
-                            : "text-[#52605A] hover:bg-[#EDE9DF]"
-                        }`}
-                      >
-                        {pos}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* One-Handed Secondary Controls: Plant Details & Greenhouse */}
-              <div className="mt-2 grid grid-cols-2 gap-1.5">
+              {/* One-Handed Controls: Care Menu Toggle, Plant Details & Greenhouse */}
+              <div className="mt-2 grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setShowDiagnosis(true)}
-                  className={`relative flex min-h-[36px] items-center justify-center gap-1.5 rounded-2xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                  aria-expanded={careMenuOpen}
+                  aria-controls="orchid-care-menu"
+                  onClick={() => setCareMenuOpen((open) => !open)}
+                  className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                    careMenuOpen
+                      ? "border-[#2F5D50] bg-[#2F5D50] text-white shadow-xs"
+                      : "border-[#2F5D50]/25 bg-[#2F5D50] text-white shadow-xs hover:bg-[#254B40]"
+                  }`}
+                >
+                  <Droplets className="h-3.5 w-3.5 shrink-0" />
+                  <span>Care</span>
+                  <ChevronUp
+                    className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                      careMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCareMenuOpen(false);
+                    setShowDiagnosis(true);
+                  }}
+                  className={`relative flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl border px-2.5 py-1.5 text-xs font-semibold transition active:scale-95 ${
                     currentIssues.length > 0
                       ? "border-[#E9C4B8] bg-[#FDF1EE] text-[#A43C29] hover:bg-[#FCE4DD]"
                       : "border-[#E6E2D8] bg-[#F8F6F1] text-[#3C4A44] hover:bg-[#EDE9DF]"
@@ -1262,11 +1335,14 @@ export function OrchidariumApp({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowGreenhouse(true)}
-                  className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-2xl border border-[#D4E4DC] bg-[#EDF6F1] px-3 py-1.5 text-xs font-semibold text-[#265244] transition hover:bg-[#DFEFE6] active:scale-95"
+                  onClick={() => {
+                    setCareMenuOpen(false);
+                    setShowGreenhouse(true);
+                  }}
+                  className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-2xl border border-[#D4E4DC] bg-[#EDF6F1] px-2.5 py-1.5 text-xs font-semibold text-[#265244] transition hover:bg-[#DFEFE6] active:scale-95"
                 >
                   <Lamp className="h-3.5 w-3.5 shrink-0" />
-                  <span>Greenhouse ({garden.orchids.length})</span>
+                  <span className="truncate">Greenhouse ({garden.orchids.length})</span>
                 </button>
               </div>
             </section>
@@ -1296,6 +1372,7 @@ export function OrchidariumApp({
                 onClick={() => {
                   setActiveTab(tab.id);
                   setShowGreenhouse(false);
+                  setCareMenuOpen(false);
                 }}
                 className={`flex min-h-[44px] items-center justify-center gap-2 rounded-2xl py-1.5 text-xs font-semibold transition ${
                   active ? "bg-[#EAF4EE] text-[#2F5D50]" : "text-[#52605A] hover:text-[#1C2521]"
