@@ -19,6 +19,17 @@ import {
   type BloomPortraitCard,
   type PropagationCutting,
 } from "./orchid-session";
+import {
+  evaluateGardenAchievements,
+  getNextAchievableAchievement,
+  getOrchidCapacity,
+  isPlantStruggling,
+  isPlantThriving,
+  MAX_ORCHID_CAPACITY_CEILING,
+  recordCareDayActivity,
+  sanitizeAchievementFields,
+  STARTING_ORCHID_CAPACITY,
+} from "./orchid-achievements";
 
 export type CareActionType = "water" | "mist" | "feed" | "repot" | "light";
 
@@ -65,6 +76,7 @@ export interface OrchidPlant {
   decorId?: string;
   spotId?: string;
   bloomStartedAt?: number;
+  wasStruggling?: boolean;
 }
 
 export interface BloomDiscoveryEvent {
@@ -92,6 +104,8 @@ export interface AwaySummary {
   propagationNotes?: string[];
   newPortraitCount?: number;
   newCosmeticIds?: string[];
+  newAchievementIds?: string[];
+  spotsGained?: number;
 }
 
 export interface GardenState {
@@ -112,6 +126,15 @@ export interface GardenState {
   totalPropagationsCompleted?: number;
   totalPortraitsCreated?: number;
   spotDecor?: Record<string, string>;
+  baseOrchidCapacity?: number;
+  unlockedAchievementIds?: string[];
+  achievementsEvaluated?: boolean;
+  pendingAchievementNoticeIds?: string[];
+  revivedPlantsCount?: number;
+  careDayStreak?: number;
+  bestCareDayStreak?: number;
+  lastCareLocalDate?: string;
+  maxThrivingGardenSize?: number;
 }
 
 export interface CareActionResult {
@@ -120,6 +143,8 @@ export interface CareActionResult {
   feedback: string;
   tone: "positive" | "caution" | "neutral";
   discovery: BloomDiscoveryEvent | null;
+  newlyUnlockedAchievementIds?: string[];
+  spotsGained?: number;
 }
 
 export interface PlantStatusBadge {
@@ -467,6 +492,14 @@ export function createInitialGardenState(now = Date.now()): GardenState {
     totalPropagationsCompleted: 0,
     totalPortraitsCreated: 0,
     spotDecor: {},
+    baseOrchidCapacity: STARTING_ORCHID_CAPACITY,
+    unlockedAchievementIds: [],
+    achievementsEvaluated: true,
+    pendingAchievementNoticeIds: [],
+    revivedPlantsCount: 0,
+    careDayStreak: 0,
+    bestCareDayStreak: 0,
+    maxThrivingGardenSize: 1,
   };
   const metrics = getMetricsFromGarden(base);
   base.unlockedCosmeticIds = getUnlockedCosmeticIds(metrics);
@@ -706,6 +739,10 @@ export function simulateGardenToNow(
       }
     }
 
+    if (isPlantStruggling(plant)) {
+      plant.wasStruggling = true;
+    }
+
     plant.lastSimulatedAt = now;
   }
 
@@ -728,11 +765,25 @@ export function simulateGardenToNow(
     (p) => p.createdAt > previousVisitAt,
   ).length;
 
+  let newAchievementIds: string[] = [];
+  let spotsGained = 0;
+  if (garden.achievementsEvaluated === true) {
+    const evalRes = evaluateGardenAchievements(garden);
+    garden.unlockedAchievementIds = evalRes.garden.unlockedAchievementIds;
+    garden.pendingAchievementNoticeIds = evalRes.garden.pendingAchievementNoticeIds;
+    garden.maxThrivingGardenSize = evalRes.garden.maxThrivingGardenSize;
+    newAchievementIds = evalRes.newlyUnlocked.map((a) => a.id);
+    spotsGained = evalRes.spotsGained;
+  }
+
   garden.lastVisitAt = now;
   garden.updatedAt = now;
 
   const hasSessionNews =
-    propagationNotes.length > 0 || newCosmeticIds.length > 0 || newPortraitCount > 0;
+    propagationNotes.length > 0 ||
+    newCosmeticIds.length > 0 ||
+    newPortraitCount > 0 ||
+    newAchievementIds.length > 0;
 
   const awaySummary: AwaySummary | null =
     shouldSummarize && (awayChanges.length > 0 || hasSessionNews)
@@ -744,6 +795,8 @@ export function simulateGardenToNow(
           propagationNotes,
           newPortraitCount,
           newCosmeticIds,
+          newAchievementIds,
+          spotsGained,
         }
       : null;
 
@@ -785,6 +838,7 @@ export function applyCareAction(
 
   const plant = { ...garden.orchids[idx], cooldowns: { ...garden.orchids[idx].cooldowns } };
   const species = getSpecies(plant.speciesId);
+  const wasStrugglingBefore = Boolean(plant.wasStruggling || isPlantStruggling(plant));
 
   const remaining = getActionCooldownRemainingMs(plant, action, now);
   if (remaining > 0) {
@@ -913,20 +967,32 @@ export function applyCareAction(
     plant.spotId = undefined;
   }
 
+  if (isPlantStruggling(plant)) {
+    plant.wasStruggling = true;
+  } else if (wasStrugglingBefore && isPlantThriving(plant)) {
+    plant.wasStruggling = false;
+    garden.revivedPlantsCount = (garden.revivedPlantsCount ?? 0) + 1;
+  }
+
   plant.cooldowns[action] = now + CARE_COOLDOWN_MS[action];
   plant.lastCareNote = feedback;
   plant.lastSimulatedAt = now;
 
   garden.orchids[idx] = plant;
   garden.totalCareActions += 1;
+  Object.assign(garden, recordCareDayActivity(garden, now));
   garden.updatedAt = now;
 
+  const evalRes = evaluateGardenAchievements(garden);
+
   return {
-    garden,
+    garden: evalRes.garden,
     ok: true,
     feedback,
     tone,
     discovery,
+    newlyUnlockedAchievementIds: evalRes.newlyUnlocked.map((a) => a.id),
+    spotsGained: evalRes.spotsGained,
   };
 }
 
@@ -936,11 +1002,15 @@ export function adoptOrchid(
   nickname?: string,
   now = Date.now(),
 ): { garden: GardenState; plant: OrchidPlant | null; error?: string } {
-  if (inputGarden.orchids.length >= MAX_GARDEN_ORCHIDS) {
+  const capacity = getOrchidCapacity(inputGarden);
+  if (inputGarden.orchids.length >= capacity) {
+    const nextGoal = getNextAchievableAchievement(inputGarden);
     return {
       garden: inputGarden,
       plant: null,
-      error: `Your conservatory is full (${MAX_GARDEN_ORCHIDS} orchids). Retire one to make room.`,
+      error: nextGoal
+        ? `Your greenhouse is full (${capacity}/${capacity} spots). Earn "${nextGoal.definition.title}" (${nextGoal.definition.goal} — ${nextGoal.progressLabel}) to open another spot.`
+        : `Your greenhouse is at its ${capacity}-orchid ceiling. Retire an orchid via Details to make room.`,
     };
   }
 
@@ -965,13 +1035,13 @@ export function adoptOrchid(
     now,
   });
 
-  const garden: GardenState = {
+  const nextGarden: GardenState = {
     ...inputGarden,
     orchids: [...inputGarden.orchids, plant],
     updatedAt: now,
   };
 
-  return { garden, plant };
+  return { garden: evaluateGardenAchievements(nextGarden).garden, plant };
 }
 
 export function getBloomingOrchids(garden: GardenState): OrchidPlant[] {
@@ -999,11 +1069,15 @@ export function crossPollinateOrchids(
   nickname?: string,
   now = Date.now(),
 ): { garden: GardenState; seedling: OrchidPlant | null; error?: string } {
-  if (inputGarden.orchids.length >= MAX_GARDEN_ORCHIDS) {
+  const capacity = getOrchidCapacity(inputGarden);
+  if (inputGarden.orchids.length >= capacity) {
+    const nextGoal = getNextAchievableAchievement(inputGarden);
     return {
       garden: inputGarden,
       seedling: null,
-      error: `Your conservatory is full (${MAX_GARDEN_ORCHIDS} orchids). Retire one to make room for a seedling.`,
+      error: nextGoal
+        ? `Your greenhouse is full (${capacity}/${capacity} spots). Earn "${nextGoal.definition.title}" (${nextGoal.definition.goal} — ${nextGoal.progressLabel}) to open another spot.`
+        : `Your greenhouse is at its ${capacity}-orchid ceiling. Retire an orchid via Details to make room for a seedling.`,
     };
   }
 
@@ -1087,7 +1161,7 @@ export function crossPollinateOrchids(
     updatedAt: now,
   };
 
-  return { garden, seedling };
+  return { garden: evaluateGardenAchievements(garden).garden, seedling };
 }
 
 export function retireOrchid(
@@ -1127,7 +1201,7 @@ export function sanitizeGardenState(raw: unknown, now = Date.now()): GardenState
   const orchids = Array.isArray(obj.orchids)
     ? obj.orchids
         .filter((o): o is OrchidPlant => Boolean(o && typeof o === "object" && typeof o.id === "string"))
-        .slice(0, MAX_GARDEN_ORCHIDS)
+        .slice(0, MAX_ORCHID_CAPACITY_CEILING)
         .map((o) => {
           const species = getSpecies(o.speciesId);
           const validColorIds = new Set(species.colors.map((c) => c.id));
@@ -1217,6 +1291,7 @@ export function sanitizeGardenState(raw: unknown, now = Date.now()): GardenState
               : {}),
             ...sessionPlantFields,
             ...(migratedDecor ? { decorId: migratedDecor } : {}),
+            ...(o.wasStruggling ? { wasStruggling: true } : {}),
           };
         })
     : [];
@@ -1247,5 +1322,9 @@ export function sanitizeGardenState(raw: unknown, now = Date.now()): GardenState
     updatedAt: typeof obj.updatedAt === "number" ? obj.updatedAt : now,
   };
 
-  return { ...sanitizedBase, ...sanitizeSessionGardenFields(obj, sanitizedBase) };
+  return {
+    ...sanitizedBase,
+    ...sanitizeSessionGardenFields(obj, sanitizedBase),
+    ...sanitizeAchievementFields(obj, sanitizedBase.orchids.length),
+  };
 }

@@ -12,8 +12,15 @@ import {
   Sparkles,
   Sprout,
   Sun,
+  Trophy,
   X,
 } from "lucide-react";
+import {
+  getAchievementById,
+  MAX_ORCHID_CAPACITY_CEILING,
+  type AchievementDefinition,
+  type AchievementProgress,
+} from "@/lib/orchid-achievements";
 import { getBloomColor, getSpecies } from "@/lib/orchid-catalog";
 import {
   COSMETIC_CATALOG,
@@ -26,7 +33,6 @@ import {
   diagnoseOrchid,
   getPlantIssues,
   getPollinationCooldownRemainingMs,
-  MAX_GARDEN_ORCHIDS,
   type AwaySummary,
   type BloomDiscoveryEvent,
   type OrchidPlant,
@@ -113,11 +119,28 @@ export function AwaySummaryModal({
           })}
         </ul>
 
-        {/* Session updates: propagation progress, new portraits, earned cosmetics */}
+        {/* Session updates: propagation progress, new portraits, earned cosmetics, unlocked achievements */}
         {((summary.propagationNotes && summary.propagationNotes.length > 0) ||
           (summary.newPortraitCount && summary.newPortraitCount > 0) ||
-          (summary.newCosmeticIds && summary.newCosmeticIds.length > 0)) && (
+          (summary.newCosmeticIds && summary.newCosmeticIds.length > 0) ||
+          (summary.newAchievementIds && summary.newAchievementIds.length > 0)) && (
           <div className="mt-3 space-y-2 rounded-2xl border border-[#DCE8E1] bg-[#F2F8F5] p-3 text-xs text-[#264C41]">
+            {summary.newAchievementIds && summary.newAchievementIds.length > 0 && (
+              <div>
+                <p className="font-semibold text-[#1C2521]">
+                  Achievements Unlocked
+                  {summary.spotsGained && summary.spotsGained > 0
+                    ? ` (+${summary.spotsGained} orchid spot${summary.spotsGained === 1 ? "" : "s"} opened)`
+                    : ""}
+                </p>
+                <p className="mt-0.5 text-[#264C41]">
+                  {summary.newAchievementIds
+                    .map((id) => getAchievementById(id)?.title)
+                    .filter(Boolean)
+                    .join(", ")}
+                </p>
+              </div>
+            )}
             {summary.propagationNotes && summary.propagationNotes.length > 0 && (
               <div>
                 <p className="font-semibold text-[#1C2521]">Propagation Bench</p>
@@ -550,6 +573,8 @@ export function CrossPollinateModal({
   bloomingOrchids,
   preferredParentId,
   totalOrchidCount,
+  orchidCapacity,
+  nextAchievement,
   discoveredVariants,
   nowMs,
   onPollinate,
@@ -558,6 +583,8 @@ export function CrossPollinateModal({
   bloomingOrchids: OrchidPlant[];
   preferredParentId?: string;
   totalOrchidCount: number;
+  orchidCapacity: number;
+  nextAchievement: AchievementProgress | null;
   discoveredVariants: Record<string, string[]>;
   nowMs: number;
   onPollinate: (parentAId: string, parentBId: string, nickname?: string) => void;
@@ -577,7 +604,7 @@ export function CrossPollinateModal({
   });
   const [nickname, setNickname] = useState("");
 
-  const isFull = totalOrchidCount >= MAX_GARDEN_ORCHIDS;
+  const isFull = totalOrchidCount >= orchidCapacity;
 
   function toggleParent(id: string) {
     setSelectedIds((prev) => {
@@ -648,9 +675,13 @@ export function CrossPollinateModal({
         </p>
 
         {isFull && (
-          <div className="mt-3 rounded-2xl border border-[#EEDCA8] bg-[#FDF9EC] px-3 py-2 text-xs text-[#7D520D]">
-            Your conservatory is full ({MAX_GARDEN_ORCHIDS}/{MAX_GARDEN_ORCHIDS}). Retire an orchid
-            in Details to make room for a new seedling.
+          <div className="mt-3 rounded-2xl border border-[#EEDCA8] bg-[#FDF9EC] px-3 py-2 text-xs leading-relaxed text-[#7D520D]">
+            <strong className="font-semibold">
+              Your greenhouse is full ({totalOrchidCount}/{orchidCapacity} spots).
+            </strong>{" "}
+            {nextAchievement
+              ? `Earn "${nextAchievement.definition.title}" — ${nextAchievement.definition.goal} (${nextAchievement.progressLabel}) to open another spot.`
+              : `You've reached the ${MAX_ORCHID_CAPACITY_CEILING}-spot ceiling. Retire an orchid in Details to make room for a new seedling.`}
           </div>
         )}
 
@@ -1085,6 +1116,107 @@ export function StyleOrchidModal({
               );
             })}
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function InitialAchievementsModal({
+  achievements,
+  spotsGained,
+  reducedMotion,
+  onOpenAchievements,
+  onClose,
+}: {
+  achievements: AchievementDefinition[];
+  spotsGained: number;
+  reducedMotion: boolean;
+  onOpenAchievements: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="initial-achievements-title"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#1C2521]/45 p-4 backdrop-blur-[2px] sm:items-center"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`${
+          reducedMotion ? "" : "animate-notice-in"
+        } w-full max-w-md rounded-3xl border border-[#C6DFD3] bg-[#FCFBF8] p-5 shadow-xl`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#EDF6F1] text-[#2F5D50]">
+              <Trophy className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-xs font-semibold tracking-wide text-[#2F5D50] uppercase">
+                Achievements Unlocked
+              </p>
+              <h2
+                id="initial-achievements-title"
+                className="mt-0.5 text-lg font-semibold text-[#1C2521]"
+              >
+                {spotsGained > 0
+                  ? `${spotsGained} new orchid spot${spotsGained === 1 ? "" : "s"} opened`
+                  : `${achievements.length} achievement${achievements.length === 1 ? "" : "s"} earned`}
+              </h2>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Dismiss achievements summary"
+            className="rounded-full p-1.5 text-[#52605A] transition hover:bg-[#EDE9DF]"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <p className="mt-2 text-xs leading-relaxed text-[#52605A]">
+          Your existing garden already satisfied {achievements.length === 1 ? "this milestone" : "these milestones"}:
+        </p>
+
+        <ul className="mt-3 max-h-56 space-y-2 overflow-y-auto pr-1">
+          {achievements.map((item) => (
+            <li
+              key={item.id}
+              className="flex items-center justify-between gap-2 rounded-2xl border border-[#D4E4DC] bg-[#F3FAF6] px-3 py-2 text-xs"
+            >
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-[#1C2521]">{item.title}</p>
+                <p className="truncate text-[11px] text-[#52605A]">{item.goal}</p>
+              </div>
+              <span className="shrink-0 rounded-full bg-[#DCECE3] px-2 py-0.5 text-[10px] font-semibold text-[#1F4A3D]">
+                +1 spot
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-4 flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenAchievements();
+            }}
+            className="flex-1 rounded-xl border border-[#D8D2C5] bg-white px-3 py-2.5 text-sm font-medium text-[#1C2521] transition hover:bg-[#F3F0E8]"
+          >
+            View in Journal
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 rounded-xl bg-[#2F5D50] px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-[#264C41]"
+          >
+            Continue
+          </button>
         </div>
       </div>
     </div>

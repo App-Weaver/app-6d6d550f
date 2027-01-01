@@ -18,9 +18,13 @@ import {
   getPropagationStageLabel,
 } from "@/lib/orchid-session";
 import {
+  getNextAchievableAchievement,
+  getOrchidCapacity,
+  MAX_ORCHID_CAPACITY_CEILING,
+} from "@/lib/orchid-achievements";
+import {
   getPlantIssues,
   getPlantStatusBadge,
-  MAX_GARDEN_ORCHIDS,
   type GardenState,
   type OrchidPlant,
 } from "@/lib/orchid-sim";
@@ -94,7 +98,9 @@ export function GreenhouseView({
   const zoomTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const propagations = garden.propagations ?? [];
-  const isConservatoryFull = garden.orchids.length >= MAX_GARDEN_ORCHIDS;
+  const orchidCapacity = getOrchidCapacity(garden);
+  const isConservatoryFull = garden.orchids.length >= orchidCapacity;
+  const nextAchievement = isConservatoryFull ? getNextAchievableAchievement(garden) : null;
   const isTrayFull = propagations.length >= 4;
 
   const ambientTheme = getAmbientLightingTheme(getTimeOfDayPhase(nowMs), "indirect");
@@ -143,30 +149,21 @@ export function GreenhouseView({
               </span>
             </div>
             <h2 className="mt-1 text-lg font-semibold tracking-tight text-[#1C2521]">
-              Greenhouse{" "}
-              <span className="font-mono text-sm font-normal text-[#617068]">
-                ({garden.orchids.length}/{MAX_GARDEN_ORCHIDS})
-              </span>
+              Greenhouse
             </h2>
             <p className="mt-0.5 text-xs text-[#52605A]">
               Tap any orchid to view and tend it full screen, or tap its light pill to adjust light.
             </p>
           </div>
 
-          {!isConservatoryFull ? (
-            <button
-              type="button"
-              onClick={onAddOrchid}
-              className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#CBE0D6] bg-[#EDF6F1] px-3.5 text-xs font-semibold text-[#2F5D50] transition hover:bg-[#DFEFE6] active:scale-95"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Adopt Orchid
-            </button>
-          ) : (
-            <span className="inline-flex min-h-[38px] items-center rounded-full border border-[#EEDCA8] bg-[#FDF9EC] px-3 text-xs font-semibold text-[#7D520D]">
-              {MAX_GARDEN_ORCHIDS}/{MAX_GARDEN_ORCHIDS} spots full
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={onAddOrchid}
+            className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#CBE0D6] bg-[#EDF6F1] px-3.5 text-xs font-semibold text-[#2F5D50] transition hover:bg-[#DFEFE6] active:scale-95"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Adopt Orchid
+          </button>
         </div>
 
         {/* Section Switcher */}
@@ -297,12 +294,22 @@ export function GreenhouseView({
               className="rounded-2xl border border-[#EEDCA8] bg-[#FDF9EC] px-4 py-3 text-xs leading-relaxed text-[#7D520D]"
             >
               <strong className="font-semibold">
-                All {MAX_GARDEN_ORCHIDS} orchid spots are full.
+                Your greenhouse is full ({garden.orchids.length}/{orchidCapacity} spots).
               </strong>{" "}
-              You can still root cuttings in the moss tray, and when you&apos;re ready to pot one
-              (or adopt a new orchid), open any plant&apos;s{" "}
-              <strong className="font-semibold">Details</strong> menu on the Garden screen to retire
-              it and free up a spot. Your collection progress stays saved.
+              You can still root cuttings in the moss tray.{" "}
+              {nextAchievement ? (
+                <>
+                  To open another spot, earn{" "}
+                  <strong className="font-semibold">{nextAchievement.definition.title}</strong> —{" "}
+                  {nextAchievement.definition.goal} ({nextAchievement.progressLabel}).
+                </>
+              ) : (
+                <>
+                  You&apos;ve reached the {MAX_ORCHID_CAPACITY_CEILING}-spot ceiling — open any
+                  plant&apos;s <strong className="font-semibold">Details</strong> menu to retire
+                  it and free a spot without losing collection progress.
+                </>
+              )}
             </div>
           )}
 
@@ -408,8 +415,9 @@ export function GreenhouseView({
                           </div>
                           {isConservatoryFull && (
                             <p className="text-[11px] font-medium text-[#8E5D0E]">
-                              All {MAX_GARDEN_ORCHIDS} orchid spots are full — retire an orchid via
-                              its Details menu on the Garden screen to pot this cutting.
+                              {nextAchievement
+                                ? `Greenhouse full (${garden.orchids.length}/${orchidCapacity}). Earn "${nextAchievement.definition.title}" (${nextAchievement.definition.goal} — ${nextAchievement.progressLabel}) to open a spot.`
+                                : `Greenhouse at its ${MAX_ORCHID_CAPACITY_CEILING}-spot ceiling — retire an orchid via Details to pot this cutting.`}
                             </p>
                           )}
                         </div>

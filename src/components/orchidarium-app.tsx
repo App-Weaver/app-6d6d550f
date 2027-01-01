@@ -31,10 +31,18 @@ import {
   BloomDiscoveryModal,
   CrossPollinateModal,
   DiagnosisModal,
+  InitialAchievementsModal,
   SessionRewardModal,
   StyleOrchidModal,
 } from "@/components/orchid-modals";
 import { getAmbientLightingTheme, getTimeOfDayPhase } from "@/lib/ambient-lighting";
+import {
+  evaluateGardenAchievements,
+  getAchievementById,
+  getNextAchievableAchievement,
+  getOrchidCapacity,
+  type AchievementDefinition,
+} from "@/lib/orchid-achievements";
 import {
   cancelPropagation,
   careForPropagation,
@@ -62,7 +70,6 @@ import {
   getLightRelation,
   getPlantIssues,
   getPlantStatusBadge,
-  MAX_GARDEN_ORCHIDS,
   retireOrchid,
   sanitizeGardenState,
   simulateGardenToNow,
@@ -168,6 +175,10 @@ export function OrchidariumApp({
   } | null>(null);
   const [activeEffect, setActiveEffect] = useState<CareActionType | null>(null);
   const [awaySummary, setAwaySummary] = useState<AwaySummary | null>(null);
+  const [initialAchievementsSummary, setInitialAchievementsSummary] = useState<{
+    achievements: AchievementDefinition[];
+    spotsGained: number;
+  } | null>(null);
   const [discoveryQueue, setDiscoveryQueue] = useState<BloomDiscoveryEvent[]>([]);
   const [sessionReward, setSessionReward] = useState<{
     title: string;
@@ -291,9 +302,27 @@ export function OrchidariumApp({
         if (raw) {
           const parsed = sanitizeGardenState(JSON.parse(raw), now);
           const sim = simulateGardenToNow(parsed, now, { generateAwaySummary: true });
-          localGarden = sim.garden;
+          const evalRes =
+            sim.garden.achievementsEvaluated !== true
+              ? evaluateGardenAchievements(sim.garden)
+              : null;
+          const readyGarden = evalRes ? evalRes.garden : sim.garden;
+          localGarden = readyGarden;
           if (!active) return;
-          setGarden(sim.garden);
+          setGarden(readyGarden);
+          if (evalRes) {
+            try {
+              window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(readyGarden));
+            } catch {
+              // ignore
+            }
+            if (evalRes.newlyUnlocked.length > 0) {
+              setInitialAchievementsSummary({
+                achievements: evalRes.newlyUnlocked,
+                spotsGained: evalRes.spotsGained,
+              });
+            }
+          }
           if (sim.awaySummary) setAwaySummary(sim.awaySummary);
           if (sim.discoveries.length > 0) setDiscoveryQueue((q) => [...q, ...sim.discoveries]);
         } else {
@@ -331,11 +360,29 @@ export function OrchidariumApp({
 
         if (data.existed) {
           const sanitized = sanitizeGardenState(data.garden, Date.now());
-          setGarden(sanitized);
+          const evalRes =
+            sanitized.achievementsEvaluated !== true
+              ? evaluateGardenAchievements(sanitized)
+              : null;
+          const readyGarden = evalRes ? evalRes.garden : sanitized;
+          setGarden(readyGarden);
           try {
-            window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(sanitized));
+            window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(readyGarden));
           } catch {
             // ignore
+          }
+          if (evalRes) {
+            if (evalRes.newlyUnlocked.length > 0) {
+              setInitialAchievementsSummary({
+                achievements: evalRes.newlyUnlocked,
+                spotsGained: evalRes.spotsGained,
+              });
+            }
+            void fetch("/api/garden", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ garden: readyGarden }),
+            });
           }
           if (data.awaySummary) setAwaySummary(data.awaySummary);
           if (Array.isArray(data.discoveries) && data.discoveries.length > 0) {
@@ -478,7 +525,15 @@ export function OrchidariumApp({
       const now = Date.now();
       const result = applyCareAction(garden, currentPlant.id, action, { lightPosition, now });
       setNowMs(now);
-      showToast(result.feedback, result.tone);
+
+      const unlockedTitles = (result.newlyUnlockedAchievementIds ?? [])
+        .map((id) => getAchievementById(id)?.title)
+        .filter((t): t is string => Boolean(t));
+      const feedbackText =
+        unlockedTitles.length > 0
+          ? `${result.feedback} Achievement unlocked: ${unlockedTitles.join(", ")} (+${result.spotsGained ?? unlockedTitles.length} orchid spot${(result.spotsGained ?? unlockedTitles.length) === 1 ? "" : "s"}).`
+          : result.feedback;
+      showToast(feedbackText, result.tone);
 
       if (!result.ok) return;
 
@@ -563,13 +618,20 @@ export function OrchidariumApp({
   }
 
   function handlePotPropagation(cuttingId: string, nickname?: string) {
-    const res = potPropagation(garden, cuttingId, MAX_GARDEN_ORCHIDS, nickname);
+    const capacity = getOrchidCapacity(garden);
+    const res = potPropagation(garden, cuttingId, capacity, nickname);
     if (res.error || !res.plant) {
-      showToast(res.error || "Could not pot cutting.", "caution");
+      const nextGoal = getNextAchievableAchievement(garden);
+      const fullError =
+        garden.orchids.length >= capacity && nextGoal
+          ? `Your greenhouse is full (${capacity}/${capacity} spots). Earn "${nextGoal.definition.title}" (${nextGoal.definition.goal} — ${nextGoal.progressLabel}) to open another spot.`
+          : res.error || "Could not pot cutting.";
+      showToast(fullError, "caution");
       return;
     }
-    setGarden(res.garden);
-    setSelectedIndex(res.garden.orchids.length - 1);
+    const evaluated = evaluateGardenAchievements(res.garden);
+    setGarden(evaluated.garden);
+    setSelectedIndex(evaluated.garden.orchids.length - 1);
     setActiveTab("greenhouse");
     setShowGreenhouse(false);
     showToast(
@@ -577,7 +639,18 @@ export function OrchidariumApp({
       "positive",
     );
     announceSessionRewards(res.newlyUnlockedCosmetics);
-    persistGarden(res.garden);
+    persistGarden(evaluated.garden);
+  }
+
+  function handleDismissAchievementNotices() {
+    if ((garden.pendingAchievementNoticeIds ?? []).length === 0) return;
+    const next: GardenState = {
+      ...garden,
+      pendingAchievementNoticeIds: [],
+      updatedAt: Date.now(),
+    };
+    setGarden(next);
+    persistGarden(next);
   }
 
   function handleCreatePortrait(plantId: string) {
@@ -1115,6 +1188,7 @@ export function OrchidariumApp({
             section={collectionSection}
             onSectionChange={setCollectionSection}
             onAdopt={handleAdopt}
+            onDismissAchievementNotices={handleDismissAchievementNotices}
           />
         )}
       </main>
@@ -1380,6 +1454,12 @@ export function OrchidariumApp({
               >
                 <Icon className="h-4 w-4" />
                 <span>{tab.label}</span>
+                {tab.id === "collection" && (garden.pendingAchievementNoticeIds?.length ?? 0) > 0 && (
+                  <span
+                    aria-label="New achievement unlocked"
+                    className="h-2 w-2 rounded-full bg-[#2F5D50]"
+                  />
+                )}
               </button>
             );
           })}
@@ -1395,7 +1475,20 @@ export function OrchidariumApp({
         />
       )}
 
-      {activeDiscovery && !awaySummary && (
+      {initialAchievementsSummary && !awaySummary && (
+        <InitialAchievementsModal
+          achievements={initialAchievementsSummary.achievements}
+          spotsGained={initialAchievementsSummary.spotsGained}
+          reducedMotion={garden.reducedMotion}
+          onOpenAchievements={() => {
+            setCollectionSection("achievements");
+            setActiveTab("collection");
+          }}
+          onClose={() => setInitialAchievementsSummary(null)}
+        />
+      )}
+
+      {activeDiscovery && !awaySummary && !initialAchievementsSummary && (
         <BloomDiscoveryModal
           discovery={activeDiscovery}
           reducedMotion={garden.reducedMotion}
@@ -1424,6 +1517,8 @@ export function OrchidariumApp({
           bloomingOrchids={bloomingOrchids}
           preferredParentId={currentPlant.stage === "bloom" ? currentPlant.id : undefined}
           totalOrchidCount={garden.orchids.length}
+          orchidCapacity={getOrchidCapacity(garden)}
+          nextAchievement={getNextAchievableAchievement(garden)}
           discoveredVariants={garden.discoveredVariants}
           nowMs={nowMs}
           onPollinate={handlePollinate}
