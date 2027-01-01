@@ -21,7 +21,7 @@ interface OrchidIllustrationProps {
   activeEffect?: CareActionType | null;
   reducedMotion?: boolean;
   locked?: boolean;
-  size?: "xs" | "sm" | "md" | "lg" | "hero";
+  size?: "xs" | "sm" | "md" | "lg" | "hero" | "fill";
   potId?: string;
   mountId?: string;
   decorId?: string;
@@ -292,7 +292,9 @@ export function OrchidIllustration({
           ? "h-36 w-36 max-w-full sm:h-44 sm:w-44"
           : size === "lg"
             ? "h-64 w-64 max-w-full sm:h-72 sm:w-72"
-            : "h-[min(330px,82vw,44dvh)] w-[min(330px,82vw,44dvh)] max-w-full sm:h-[min(390px,46dvh)] sm:w-[min(390px,46dvh)]";
+            : size === "fill"
+              ? "h-[94%] w-[94%]"
+              : "h-[min(330px,82vw,44dvh)] w-[min(330px,82vw,44dvh)] max-w-full sm:h-[min(390px,46dvh)] sm:w-[min(390px,46dvh)]";
 
   const swayClass = reducedMotion || locked || size === "xs" ? "" : "orchid-sway";
   const bloomPopClass = reducedMotion || locked || size === "xs" ? "" : "orchid-bloom-in";

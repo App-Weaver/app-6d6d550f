@@ -183,7 +183,7 @@ export function CollectionView({
                         reducedMotion={reducedMotion}
                         potId={card.potId}
                         mountId={card.mountId}
-                        size="md"
+                        size="fill"
                       />
                       <div
                         aria-hidden="true"
