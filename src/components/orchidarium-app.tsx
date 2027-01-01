@@ -20,9 +20,11 @@ import {
   Sprout,
   Stethoscope,
   Sun,
+  Trophy,
   Wind,
 } from "lucide-react";
 import { SignOutButton } from "@/components/sign-out-button";
+import { AchievementsView } from "@/components/achievements-view";
 import { CollectionView, type CollectionSection } from "@/components/collection-view";
 import { GreenhouseView } from "@/components/greenhouse-view";
 import { OrchidIllustration } from "@/components/orchid-illustration";
@@ -87,7 +89,7 @@ import {
 
 const LOCAL_STORAGE_KEY = "orchidarium_garden_v1";
 
-type TabId = "greenhouse" | "collection";
+type TabId = "greenhouse" | "collection" | "achievements";
 
 export interface OrchidariumUser {
   id: string;
@@ -823,11 +825,26 @@ export function OrchidariumApp({
     [nowMs, currentPlant.lightPosition],
   );
 
+  const isFullScreenOrchid = hydrated && activeTab === "greenhouse" && !showGreenhouse;
+
+  useEffect(() => {
+    if (!isFullScreenOrchid) return;
+    window.scrollTo(0, 0);
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+    };
+  }, [isFullScreenOrchid]);
+
   return (
     <div
-      className={`relative isolate flex min-h-screen w-full max-w-full flex-col overflow-x-clip text-[#1C2521] ${
-        garden.reducedMotion ? "reduced-motion-enabled" : ""
-      }`}
+      className={`relative isolate flex w-full max-w-full flex-col overflow-x-clip text-[#1C2521] ${
+        isFullScreenOrchid ? "h-dvh overflow-hidden" : "min-h-dvh"
+      } ${garden.reducedMotion ? "reduced-motion-enabled" : ""}`}
     >
       {/* Full-Screen Ambient Time-of-Day Conservatory Lighting Backdrop */}
       <div
@@ -922,8 +939,8 @@ export function OrchidariumApp({
       {/* Main Content */}
       <main
         className={`mx-auto flex w-full flex-1 flex-col ${
-          activeTab === "greenhouse" && !showGreenhouse
-            ? "max-w-2xl px-3 pt-2 pb-40"
+          isFullScreenOrchid
+            ? "min-h-0 max-w-2xl overflow-hidden px-3 pt-2 pb-[126px]"
             : "max-w-2xl px-4 pt-3 pb-24"
         }`}
       >
@@ -952,7 +969,7 @@ export function OrchidariumApp({
             }}
           />
         ) : activeTab === "greenhouse" ? (
-          <div className="relative flex flex-1 flex-col items-center justify-between">
+          <div className="relative flex min-h-0 flex-1 flex-col items-center justify-between overflow-hidden">
             {/* Compact Onboarding Pill */}
             {!garden.onboardingCompleted && (
               <div className="animate-notice-in mb-2 w-full max-w-lg rounded-2xl border border-[#CBE0D6] bg-[#EDF6F1]/95 px-3.5 py-2.5 text-xs text-[#1E4036] shadow-xs">
@@ -1044,7 +1061,7 @@ export function OrchidariumApp({
               onPointerMove={onStagePointerMove}
               onPointerUp={finishStageDrag}
               onPointerCancel={finishStageDrag}
-              className={`relative flex w-full flex-1 touch-pan-y flex-col items-center justify-center overflow-hidden py-2 select-none ${
+              className={`relative flex min-h-0 w-full flex-1 touch-none flex-col items-center justify-center overflow-hidden py-1 select-none ${
                 garden.orchids.length > 1
                   ? isDragging
                     ? "cursor-grabbing"
@@ -1181,6 +1198,12 @@ export function OrchidariumApp({
               </div>
             </section>
           </div>
+        ) : activeTab === "achievements" ? (
+          <AchievementsView
+            garden={garden}
+            reducedMotion={garden.reducedMotion}
+            onDismissAchievementNotices={handleDismissAchievementNotices}
+          />
         ) : (
           <CollectionView
             garden={garden}
@@ -1188,7 +1211,7 @@ export function OrchidariumApp({
             section={collectionSection}
             onSectionChange={setCollectionSection}
             onAdopt={handleAdopt}
-            onDismissAchievementNotices={handleDismissAchievementNotices}
+            onOpenAchievements={() => setActiveTab("achievements")}
           />
         )}
       </main>
@@ -1424,16 +1447,17 @@ export function OrchidariumApp({
         </div>
       )}
 
-      {/* Two-Destination Bottom Tab Navigation: Greenhouse & Journal */}
+      {/* Three-Destination Bottom Tab Navigation: Greenhouse, Journal & Achievements */}
       <nav
         aria-label="Primary"
         className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E6E2D8]/90 bg-[#FCFBF8]/95 backdrop-blur-md"
       >
-        <div className="mx-auto grid max-w-xl grid-cols-2 gap-1.5 px-3 py-1.5">
+        <div className="mx-auto grid max-w-xl grid-cols-3 gap-1.5 px-3 py-1.5">
           {(
             [
               { id: "greenhouse", label: "Greenhouse", icon: Sprout },
               { id: "collection", label: "Journal", icon: BookOpen },
+              { id: "achievements", label: "Achievements", icon: Trophy },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -1448,18 +1472,19 @@ export function OrchidariumApp({
                   setShowGreenhouse(true);
                   setCareMenuOpen(false);
                 }}
-                className={`flex min-h-[44px] items-center justify-center gap-2 rounded-2xl py-1.5 text-xs font-semibold transition ${
+                className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-2 py-1.5 text-xs font-semibold transition ${
                   active ? "bg-[#EAF4EE] text-[#2F5D50]" : "text-[#52605A] hover:text-[#1C2521]"
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                <span>{tab.label}</span>
-                {tab.id === "collection" && (garden.pendingAchievementNoticeIds?.length ?? 0) > 0 && (
-                  <span
-                    aria-label="New achievement unlocked"
-                    className="h-2 w-2 rounded-full bg-[#2F5D50]"
-                  />
-                )}
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{tab.label}</span>
+                {tab.id === "achievements" &&
+                  (garden.pendingAchievementNoticeIds?.length ?? 0) > 0 && (
+                    <span
+                      aria-label="New achievement unlocked"
+                      className="h-2 w-2 shrink-0 rounded-full bg-[#2F5D50]"
+                    />
+                  )}
               </button>
             );
           })}
@@ -1481,8 +1506,7 @@ export function OrchidariumApp({
           spotsGained={initialAchievementsSummary.spotsGained}
           reducedMotion={garden.reducedMotion}
           onOpenAchievements={() => {
-            setCollectionSection("achievements");
-            setActiveTab("collection");
+            setActiveTab("achievements");
           }}
           onClose={() => setInitialAchievementsSummary(null)}
         />

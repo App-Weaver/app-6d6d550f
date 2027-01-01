@@ -1208,7 +1208,7 @@ export function InitialAchievementsModal({
             }}
             className="flex-1 rounded-xl border border-[#D8D2C5] bg-white px-3 py-2.5 text-sm font-medium text-[#1C2521] transition hover:bg-[#F3F0E8]"
           >
-            View in Journal
+            View Achievements
           </button>
           <button
             type="button"

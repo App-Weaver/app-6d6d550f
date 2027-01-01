@@ -292,7 +292,7 @@ export function OrchidIllustration({
           ? "h-36 w-36 max-w-full sm:h-44 sm:w-44"
           : size === "lg"
             ? "h-64 w-64 max-w-full sm:h-72 sm:w-72"
-            : "h-[min(330px,82vw)] w-[min(330px,82vw)] max-w-full sm:h-[400px] sm:w-[400px]";
+            : "h-[min(330px,82vw,44dvh)] w-[min(330px,82vw,44dvh)] max-w-full sm:h-[min(390px,46dvh)] sm:w-[min(390px,46dvh)]";
 
   const swayClass = reducedMotion || locked || size === "xs" ? "" : "orchid-sway";
   const bloomPopClass = reducedMotion || locked || size === "xs" ? "" : "orchid-bloom-in";

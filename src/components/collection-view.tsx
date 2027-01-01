@@ -10,15 +10,10 @@ import {
   Sparkles,
   Sun,
   Trophy,
-  X,
 } from "lucide-react";
 import {
-  getAchievementById,
-  getAchievementProgressList,
   getNextAchievableAchievement,
   getOrchidCapacity,
-  getSpotsOpenedByAchievements,
-  getSpotsRemainingToCeiling,
   MAX_ORCHID_CAPACITY_CEILING,
 } from "@/lib/orchid-achievements";
 import {
@@ -33,7 +28,7 @@ import {
 import type { GardenState } from "@/lib/orchid-sim";
 import { OrchidBloomIcon, OrchidIllustration } from "./orchid-illustration";
 
-export type CollectionSection = "blooms" | "portraits" | "achievements";
+export type CollectionSection = "blooms" | "portraits";
 
 interface CollectionViewProps {
   garden: GardenState;
@@ -41,7 +36,7 @@ interface CollectionViewProps {
   section?: CollectionSection;
   onSectionChange?: (section: CollectionSection) => void;
   onAdopt: (speciesId: string, nickname?: string) => void;
-  onDismissAchievementNotices?: () => void;
+  onOpenAchievements?: () => void;
 }
 
 function formatPortraitDate(ts: number): string {
@@ -62,7 +57,7 @@ export function CollectionView({
   section,
   onSectionChange,
   onAdopt,
-  onDismissAchievementNotices,
+  onOpenAchievements,
 }: CollectionViewProps) {
   const [internalSection, setInternalSection] = useState<CollectionSection>("blooms");
   const [selectedSpecies, setSelectedSpecies] = useState<OrchidSpecies | null>(null);
@@ -85,16 +80,7 @@ export function CollectionView({
   const orchidCapacity = getOrchidCapacity(garden);
   const isFull = garden.orchids.length >= orchidCapacity;
   const portraits = garden.portraits ?? [];
-
-  const achievements = getAchievementProgressList(garden);
-  const unlockedAchievementCount = achievements.filter((a) => a.unlocked).length;
-  const spotsOpened = getSpotsOpenedByAchievements(garden);
-  const spotsRemainingToCeiling = getSpotsRemainingToCeiling(garden);
   const nextAchievement = getNextAchievableAchievement(garden);
-
-  const pendingAchievements = (garden.pendingAchievementNoticeIds ?? [])
-    .map((id) => getAchievementById(id))
-    .filter((a): a is NonNullable<typeof a> => Boolean(a));
 
   function openAdopt(species: OrchidSpecies) {
     setSelectedSpecies(species);
@@ -111,73 +97,33 @@ export function CollectionView({
 
   return (
     <div className="space-y-4 pb-6">
-      {/* Dismissible Achievement Unlock Note inside the Journal */}
-      {pendingAchievements.length > 0 && (
-        <div
-          role="status"
-          className={`${
-            reducedMotion ? "" : "animate-notice-in"
-          } flex items-start justify-between gap-3 rounded-2xl border border-[#C6DFD3] bg-[#EDF6F1] px-4 py-3 text-xs text-[#1E4337] shadow-xs`}
-        >
-          <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#2F5D50] text-white">
-              <Trophy className="h-3.5 w-3.5" />
-            </span>
-            <div>
-              <p className="font-semibold">
-                {pendingAchievements.length === 1
-                  ? `Achievement unlocked: ${pendingAchievements[0].title}`
-                  : `${pendingAchievements.length} achievements unlocked`}
-              </p>
-              <p className="mt-0.5 leading-relaxed text-[#2D584A]">
-                {pendingAchievements.length === 1
-                  ? "One new orchid spot opened in your greenhouse."
-                  : `${pendingAchievements.map((a) => a.title).join(", ")} — ${
-                      pendingAchievements.length
-                    } new orchid spots opened.`}
-              </p>
-            </div>
-          </div>
-          {onDismissAchievementNotices && (
-            <button
-              type="button"
-              onClick={onDismissAchievementNotices}
-              aria-label="Dismiss achievement note"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#3D6557] transition hover:bg-[#DCECE3] hover:text-[#1C2521]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Journal Section Switcher: Species & Blooms / Portraits / Achievements */}
+      {/* Journal Section Switcher: Species & Blooms / Portraits */}
       <div className="flex items-center justify-between gap-2">
         <div
           role="tablist"
           aria-label="Journal sections"
-          className="grid w-full grid-cols-3 rounded-full border border-[#E6E2D8] bg-white/90 p-1 shadow-2xs"
+          className="grid w-full grid-cols-2 rounded-full border border-[#E6E2D8] bg-white/90 p-1 shadow-2xs"
         >
           <button
             type="button"
             role="tab"
             aria-selected={subTab === "blooms"}
             onClick={() => setSubTab("blooms")}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1 rounded-full px-2 text-xs font-semibold transition ${
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
               subTab === "blooms"
                 ? "bg-[#2F5D50] text-white shadow-xs"
                 : "text-[#4A5B52] hover:text-[#1C2521]"
             }`}
           >
             <Award className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">Species</span>
+            <span className="truncate">Species &amp; Blooms</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={subTab === "portraits"}
             onClick={() => setSubTab("portraits")}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1 rounded-full px-2 text-xs font-semibold transition ${
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
               subTab === "portraits"
                 ? "bg-[#2F5D50] text-white shadow-xs"
                 : "text-[#4A5B52] hover:text-[#1C2521]"
@@ -185,28 +131,6 @@ export function CollectionView({
           >
             <Camera className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">Portraits ({portraits.length})</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === "achievements"}
-            onClick={() => setSubTab("achievements")}
-            className={`relative inline-flex min-h-[38px] items-center justify-center gap-1 rounded-full px-2 text-xs font-semibold transition ${
-              subTab === "achievements"
-                ? "bg-[#2F5D50] text-white shadow-xs"
-                : "text-[#4A5B52] hover:text-[#1C2521]"
-            }`}
-          >
-            <Trophy className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">
-              Achievements
-            </span>
-            {pendingAchievements.length > 0 && subTab !== "achievements" && (
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 shrink-0 rounded-full bg-[#C88A2B]"
-              />
-            )}
           </button>
         </div>
       </div>
@@ -296,144 +220,6 @@ export function CollectionView({
             </div>
           )}
         </div>
-      ) : subTab === "achievements" ? (
-        <div className="space-y-4">
-          {/* Achievements Progress Summary */}
-          <section
-            aria-label="Achievements progress summary"
-            className="rounded-3xl border border-[#E6E2D8] bg-white p-5 shadow-xs"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold tracking-wide text-[#2F5D50] uppercase">
-                  Greenhouse Progression
-                </p>
-                <h2 className="mt-0.5 text-xl font-semibold text-[#1C2521]">
-                  {unlockedAchievementCount} of {achievements.length} achievements unlocked
-                </h2>
-                <p className="mt-0.5 text-xs text-[#52605A]">
-                  Each milestone opens one extra orchid spot immediately, up to {MAX_ORCHID_CAPACITY_CEILING} spots.
-                </p>
-              </div>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#EDF6F1] text-[#2F5D50]">
-                <Trophy className="h-5 w-5" />
-              </span>
-            </div>
-
-            <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[#EEEAE0]">
-              <div
-                className="h-full rounded-full bg-[#2F5D50] transition-all duration-500"
-                style={{
-                  width: `${Math.round((orchidCapacity / MAX_ORCHID_CAPACITY_CEILING) * 100)}%`,
-                }}
-              />
-            </div>
-
-            <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-              <div className="rounded-xl bg-[#F8F6F1] py-2">
-                <div className="font-mono text-sm font-semibold text-[#1C2521]">
-                  {unlockedAchievementCount}/{achievements.length}
-                </div>
-                <div className="text-[11px] text-[#52605A]">Unlocked</div>
-              </div>
-              <div className="rounded-xl bg-[#F8F6F1] py-2">
-                <div className="font-mono text-sm font-semibold text-[#2F5D50]">
-                  {orchidCapacity} ({spotsOpened > 0 ? `+${spotsOpened}` : "+0"})
-                </div>
-                <div className="text-[11px] text-[#52605A]">Spots Opened</div>
-              </div>
-              <div className="rounded-xl bg-[#F8F6F1] py-2">
-                <div className="font-mono text-sm font-semibold text-[#1C2521]">
-                  {spotsRemainingToCeiling}
-                </div>
-                <div className="text-[11px] text-[#52605A]">To {MAX_ORCHID_CAPACITY_CEILING} Ceiling</div>
-              </div>
-            </div>
-          </section>
-
-          {/* Full Achievement List */}
-          <div className="space-y-2.5">
-            {achievements.map((item) => {
-              const pct = Math.round(item.ratio * 100);
-              return (
-                <article
-                  key={item.definition.id}
-                  className={`rounded-3xl border p-4 transition ${
-                    item.unlocked
-                      ? "border-[#C6DFD3] bg-[#F3FAF6] shadow-xs"
-                      : "border-[#E6E2D8] bg-white shadow-2xs"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-start gap-2.5">
-                      <span
-                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-2xl ${
-                          item.unlocked
-                            ? "bg-[#2F5D50] text-white"
-                            : "bg-[#F3EFE6] text-[#6B7872]"
-                        }`}
-                      >
-                        {item.unlocked ? (
-                          <CheckCircle2 className="h-4 w-4" />
-                        ) : (
-                          <Trophy className="h-4 w-4" />
-                        )}
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-[#1C2521]">
-                          {item.definition.title}
-                        </h3>
-                        <p className="mt-0.5 text-xs text-[#52605A]">{item.definition.goal}</p>
-                      </div>
-                    </div>
-
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                        item.unlocked
-                          ? "bg-[#DCECE3] text-[#1F4A3D]"
-                          : "border border-[#E6E2D8] bg-[#FAF8F4] text-[#4A5B52]"
-                      }`}
-                    >
-                      {item.unlocked ? "+1 spot opened" : "+1 orchid spot"}
-                    </span>
-                  </div>
-
-                  <div className="mt-3">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span
-                        className={
-                          item.unlocked
-                            ? "font-semibold text-[#265244]"
-                            : "font-medium text-[#52605A]"
-                        }
-                      >
-                        {item.progressLabel}
-                      </span>
-                      <span className="font-mono text-[#6B7872]">
-                        {item.unlocked ? "Unlocked" : `${pct}%`}
-                      </span>
-                    </div>
-                    <div
-                      className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E8E3D9]"
-                      role="progressbar"
-                      aria-valuenow={item.current}
-                      aria-valuemin={0}
-                      aria-valuemax={item.target}
-                      aria-label={`${item.definition.title}: ${item.progressLabel}`}
-                    >
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          item.unlocked ? "bg-[#2F5D50]" : "bg-[#7FA697]"
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </div>
       ) : (
         <>
           {/* Overall Botanical Journal Progress */}
@@ -519,10 +305,10 @@ export function CollectionView({
                     </>
                   )}
                 </p>
-                {nextAchievement && (
+                {nextAchievement && onOpenAchievements && (
                   <button
                     type="button"
-                    onClick={() => setSubTab("achievements")}
+                    onClick={onOpenAchievements}
                     className="mt-2 inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#E2C887] bg-white/90 px-3 py-1 text-[11px] font-semibold text-[#6F4808] transition hover:bg-white active:scale-95"
                   >
                     <Trophy className="h-3 w-3" />
