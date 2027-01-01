@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft,
   CloudSun,
   Droplets,
+  Flower2,
   Moon,
   Plus,
   Sprout,
@@ -36,19 +36,19 @@ interface GreenhouseViewProps {
   onPotPropagation: (cuttingId: string, nickname?: string) => void;
   onSelectOrchid: (plantId: string) => void;
   onAddOrchid: () => void;
-  onBackToGarden: () => void;
 }
 
-const LIGHT_OPTIONS: {
-  id: LightPosition;
-  label: string;
-  fullLabel: string;
-  icon: typeof Sun;
-}[] = [
-  { id: "shade", label: "Shade", fullLabel: "Soft Shade", icon: SunDim },
-  { id: "indirect", label: "Indirect", fullLabel: "Indirect Light", icon: CloudSun },
-  { id: "bright", label: "Bright", fullLabel: "Bright Light", icon: Sun },
-];
+const NEXT_LIGHT: Record<LightPosition, LightPosition> = {
+  shade: "indirect",
+  indirect: "bright",
+  bright: "shade",
+};
+
+const LIGHT_META: Record<LightPosition, { label: string; icon: typeof Sun }> = {
+  shade: { label: "Shade", icon: SunDim },
+  indirect: { label: "Indirect", icon: CloudSun },
+  bright: { label: "Bright", icon: Sun },
+};
 
 const LIGHT_TEXT: Record<LightPosition, string> = {
   bright: "Bright Light",
@@ -87,9 +87,8 @@ export function GreenhouseView({
   onPotPropagation,
   onSelectOrchid,
   onAddOrchid,
-  onBackToGarden,
 }: GreenhouseViewProps) {
-  const [section, setSection] = useState<"lighting" | "cuttings">("lighting");
+  const [section, setSection] = useState<"orchids" | "cuttings">("orchids");
   const [zoomingPlantId, setZoomingPlantId] = useState<string | null>(null);
   const [potNicknameByCutting, setPotNicknameByCutting] = useState<Record<string, string>>({});
   const zoomTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -150,8 +149,7 @@ export function GreenhouseView({
               </span>
             </h2>
             <p className="mt-0.5 text-xs text-[#52605A]">
-              Adjust each orchid&apos;s light level directly, or tap a plant to tend it in your
-              Garden.
+              Tap any orchid to view and tend it full screen, or tap its light pill to adjust light.
             </p>
           </div>
 
@@ -181,16 +179,16 @@ export function GreenhouseView({
             <button
               type="button"
               role="tab"
-              aria-selected={section === "lighting"}
-              onClick={() => setSection("lighting")}
+              aria-selected={section === "orchids"}
+              onClick={() => setSection("orchids")}
               className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition ${
-                section === "lighting"
+                section === "orchids"
                   ? "bg-[#2F5D50] text-white shadow-xs"
                   : "text-[#4A5B52] hover:text-[#1C2521]"
               }`}
             >
-              <Sun className="h-3.5 w-3.5" />
-              Light Levels
+              <Flower2 className="h-3.5 w-3.5" />
+              Orchids ({garden.orchids.length})
             </button>
             <button
               type="button"
@@ -207,20 +205,11 @@ export function GreenhouseView({
               Cuttings{propagations.length > 0 ? ` (${propagations.length})` : ""}
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={onBackToGarden}
-            className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#E6E2D8] bg-white px-3 text-xs font-semibold text-[#3C4A44] transition hover:bg-[#F3EFE6] active:scale-95"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Garden
-          </button>
         </div>
       </section>
 
-      {section === "lighting" ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+      {section === "orchids" ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {garden.orchids.map((plant) => {
             const sp = getSpecies(plant.speciesId);
             const color =
@@ -230,22 +219,24 @@ export function GreenhouseView({
             const fit = lightFitLabel(plant);
             const badge = getPlantStatusBadge(plant);
             const isZooming = zoomingPlantId === plant.id;
+            const LightIcon = LIGHT_META[plant.lightPosition].icon;
+            const nextLight = NEXT_LIGHT[plant.lightPosition];
 
             return (
               <article
                 key={plant.id}
-                className={`flex flex-col justify-between rounded-3xl border border-[#E6E2D8] p-3.5 shadow-xs transition-all duration-200 ${lightCardBackdrop(
+                className={`group flex flex-col justify-between rounded-3xl border border-[#E6E2D8] p-2.5 shadow-xs transition-all duration-200 hover:border-[#C5DBD0] hover:shadow-md ${lightCardBackdrop(
                   plant.lightPosition,
                 )} ${isZooming ? "scale-105 opacity-0" : ""}`}
               >
-                {/* Tappable Orchid Preview -> opens plant in Garden */}
+                {/* Visual Orchid Art Tile -> opens full-screen orchid view */}
                 <button
                   type="button"
                   onClick={() => triggerZoomSelect(plant.id)}
-                  aria-label={`Open ${plant.nickname} (${sp.commonName}) in Garden`}
-                  className="flex w-full items-center gap-3 rounded-2xl p-1 text-left transition hover:bg-white/60 active:scale-[0.99]"
+                  aria-label={`Open ${plant.nickname} (${sp.commonName}) full screen`}
+                  className="flex w-full flex-col items-center rounded-2xl p-1 text-center transition active:scale-[0.98]"
                 >
-                  <div className="flex shrink-0 items-center justify-center rounded-2xl bg-white/75 p-1">
+                  <div className="flex w-full items-center justify-center rounded-2xl bg-white/65 py-1.5 transition group-hover:bg-white/85">
                     <OrchidIllustration
                       silhouette={sp.silhouette}
                       stage={plant.stage}
@@ -262,63 +253,37 @@ export function GreenhouseView({
                         (plant.spotId ? garden.spotDecor?.[plant.spotId] : undefined)
                       }
                       facing={plant.facing}
-                      size="sm"
+                      size="md"
                     />
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-[#1C2521]">
-                      {plant.nickname}
-                    </p>
-                    <p className="truncate text-xs text-[#52605A]">{sp.commonName}</p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          fit.ideal
-                            ? "bg-[#EAF4EE] text-[#265244]"
-                            : "bg-[#FDF7E7] text-[#8E5D0E]"
-                        }`}
-                      >
-                        {fit.text}
-                      </span>
-                      <span className="rounded-full border border-[#E6E2D8] bg-white/85 px-2 py-0.5 text-[10px] font-medium text-[#52605A]">
-                        {badge.label}
-                      </span>
-                    </div>
-                  </div>
+                  <p className="mt-2 w-full truncate text-sm font-semibold text-[#1C2521]">
+                    {plant.nickname}
+                  </p>
+                  <p className="w-full truncate text-[11px] text-[#52605A]">{sp.commonName}</p>
                 </button>
 
-                {/* Simple Per-Plant Light Level Control */}
-                <div className="mt-3 border-t border-[#ECE7DC] pt-2.5">
-                  <p className="mb-1.5 text-[11px] font-medium text-[#52605A]">Light level</p>
-                  <div
-                    role="group"
-                    aria-label={`Light level for ${plant.nickname}`}
-                    className="grid grid-cols-3 gap-1.5"
+                {/* Status & Quick Light Level Pill */}
+                <div className="mt-2 flex items-center justify-between gap-1 border-t border-[#ECE7DC]/80 pt-2">
+                  <span className="truncate rounded-full border border-[#E6E2D8] bg-white/85 px-2 py-0.5 text-[10px] font-medium text-[#52605A]">
+                    {badge.label}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onChangeLight(plant.id, nextLight);
+                    }}
+                    title={`${fit.text}. Tap to switch to ${LIGHT_TEXT[nextLight]}.`}
+                    aria-label={`${plant.nickname} light: ${LIGHT_META[plant.lightPosition].label} (${fit.text}). Tap to change to ${LIGHT_META[nextLight].label}.`}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold transition active:scale-95 ${
+                      fit.ideal
+                        ? "bg-[#EAF4EE] text-[#265244] hover:bg-[#DCECE3]"
+                        : "bg-[#FDF7E7] text-[#8E5D0E] hover:bg-[#F7EBC9]"
+                    }`}
                   >
-                    {LIGHT_OPTIONS.map((opt) => {
-                      const Icon = opt.icon;
-                      const active = plant.lightPosition === opt.id;
-                      const isIdeal = sp.idealLight === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => onChangeLight(plant.id, opt.id)}
-                          className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold transition active:scale-95 ${
-                            active
-                              ? isIdeal
-                                ? "border-[#2F5D50] bg-[#2F5D50] text-white shadow-xs"
-                                : "border-[#C88A2B] bg-[#C88A2B] text-white shadow-xs"
-                              : "border-[#E4DFD4] bg-white/90 text-[#4A5B52] hover:border-[#C5DBD0] hover:bg-[#F3F8F5]"
-                          }`}
-                        >
-                          <Icon className="h-3.5 w-3.5 shrink-0" />
-                          <span>{opt.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                    <LightIcon className="h-3 w-3 shrink-0" />
+                    <span>{LIGHT_META[plant.lightPosition].label}</span>
+                  </button>
                 </div>
               </article>
             );
