@@ -14,8 +14,6 @@ import {
   Lamp,
   LogIn,
   Moon,
-  RotateCw,
-  Scissors,
   Shovel,
   Sparkles,
   Sprout,
@@ -41,13 +39,10 @@ import {
   careForPropagation,
   createBloomPortrait,
   equipPlantCosmetic,
-  performTidyUp,
   potPropagation,
   startPropagation,
   syncSessionUnlocks,
-  TIDY_UP_LABELS,
   type CosmeticItem,
-  type TidyUpActionType,
 } from "@/lib/orchid-session";
 import {
   getBloomColor,
@@ -170,7 +165,7 @@ export function OrchidariumApp({
     text: string;
     tone: "positive" | "caution" | "neutral";
   } | null>(null);
-  const [activeEffect, setActiveEffect] = useState<CareActionType | TidyUpActionType | null>(null);
+  const [activeEffect, setActiveEffect] = useState<CareActionType | null>(null);
   const [awaySummary, setAwaySummary] = useState<AwaySummary | null>(null);
   const [discoveryQueue, setDiscoveryQueue] = useState<BloomDiscoveryEvent[]>([]);
   const [sessionReward, setSessionReward] = useState<{
@@ -506,17 +501,6 @@ export function OrchidariumApp({
         cosmetic: unlocked,
       });
     }
-  }
-
-  function handleTidyUp(action: TidyUpActionType) {
-    const res = performTidyUp(garden, currentPlant.id, action);
-    setGarden(res.garden);
-    setActiveEffect(action);
-    if (effectTimeoutRef.current) clearTimeout(effectTimeoutRef.current);
-    effectTimeoutRef.current = setTimeout(() => setActiveEffect(null), 950);
-    showToast(res.feedback, "positive");
-    announceSessionRewards(res.newlyUnlockedCosmetics);
-    persistGarden(res.garden);
   }
 
   function handleChangePlantLight(plantId: string, lightPosition: LightPosition) {
@@ -1119,35 +1103,6 @@ export function OrchidariumApp({
                 }`}
               >
                 {feedback.text}
-              </div>
-            )}
-
-            {/* Optional After-Care Tidy-Up Strip (appears after water, mist, or feed) */}
-            {currentPlant.tidyAvailable && currentPlant.tidyAvailable.length > 0 && (
-              <div
-                aria-label="Optional after-care tidy-up"
-                className={`${garden.reducedMotion ? "" : "animate-notice-in"} flex w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-[#DCE8E1] bg-[#F4FAF6]/95 px-2.5 py-1.5 shadow-sm backdrop-blur-md`}
-              >
-                <span className="text-[10px] font-semibold tracking-wide text-[#2F5D50] uppercase">
-                  Optional tidy-up:
-                </span>
-                {currentPlant.tidyAvailable.map((tidyAction) => (
-                  <button
-                    key={tidyAction}
-                    type="button"
-                    onClick={() => handleTidyUp(tidyAction)}
-                    className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#C6DFD3] bg-white px-2.5 py-1 text-[11px] font-medium text-[#214A3D] transition hover:bg-[#EAF5EF] active:scale-95"
-                  >
-                    {tidyAction === "wipe_leaves" ? (
-                      <Sparkles className="h-3 w-3 text-[#C88A2B]" />
-                    ) : tidyAction === "trim_spent" ? (
-                      <Scissors className="h-3 w-3 text-[#2F5D50]" />
-                    ) : (
-                      <RotateCw className="h-3 w-3 text-[#3B8296]" />
-                    )}
-                    {TIDY_UP_LABELS[tidyAction].label}
-                  </button>
-                ))}
               </div>
             )}
 

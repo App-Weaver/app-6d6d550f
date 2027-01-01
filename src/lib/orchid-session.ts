@@ -1,14 +1,12 @@
 import { getSpecies, pickRandomColorId, type LightPosition } from "./orchid-catalog";
 import type { GardenState, OrchidPlant } from "./orchid-sim";
 
-export type TidyUpActionType = "wipe_leaves" | "trim_spent" | "turn_light";
-
 export type GreenhouseSpotKind = "sill" | "shelf" | "lamp";
 
 export type UnlockRule =
   | { type: "starter" }
   | { type: "blooms"; count: number }
-  | { type: "tidy_ups"; count: number }
+  | { type: "care_actions"; count: number }
   | { type: "propagations"; count: number }
   | { type: "portraits"; count: number }
   | { type: "species_complete"; speciesId: string };
@@ -65,7 +63,7 @@ export interface BloomPortraitCard {
 
 export interface SessionUnlockMetrics {
   totalBlooms: number;
-  totalTidyUps: number;
+  totalCareActions: number;
   totalPropagationsCompleted: number;
   totalPortraitsCreated: number;
   discoveredVariants: Record<string, string[]>;
@@ -109,8 +107,8 @@ export const GREENHOUSE_SPOTS: GreenhouseSpot[] = [
     lightPosition: "bright",
     description: "Warm full-spectrum lamp corner for bright-light cattleyas and vandas.",
     capacity: 3,
-    unlockRule: { type: "tidy_ups", count: 3 },
-    unlockLabel: "Complete 3 after-care tidy-ups",
+    unlockRule: { type: "care_actions", count: 12 },
+    unlockLabel: "Tend your orchids 12 times",
   },
   {
     id: "cedar-shelf",
@@ -155,8 +153,8 @@ export const COSMETIC_CATALOG: CosmeticItem[] = [
     primaryColor: "#A9C7B7",
     secondaryColor: "#7FA591",
     accentColor: "#DCEEE3",
-    unlockRule: { type: "tidy_ups", count: 2 },
-    unlockLabel: "Complete 2 after-care tidy-ups",
+    unlockRule: { type: "care_actions", count: 8 },
+    unlockLabel: "Tend your orchids 8 times",
   },
   {
     id: "pot-stoneware",
@@ -234,8 +232,8 @@ export const COSMETIC_CATALOG: CosmeticItem[] = [
     primaryColor: "#A97D58",
     secondaryColor: "#7F593B",
     accentColor: "#CFA882",
-    unlockRule: { type: "tidy_ups", count: 5 },
-    unlockLabel: "Complete 5 after-care tidy-ups",
+    unlockRule: { type: "care_actions", count: 15 },
+    unlockLabel: "Tend your orchids 15 times",
   },
   {
     id: "mount-brass",
@@ -291,8 +289,8 @@ export const COSMETIC_CATALOG: CosmeticItem[] = [
     primaryColor: "#8B9591",
     secondaryColor: "#67726E",
     accentColor: "#BCC4C0",
-    unlockRule: { type: "tidy_ups", count: 1 },
-    unlockLabel: "Complete your first after-care tidy-up",
+    unlockRule: { type: "care_actions", count: 3 },
+    unlockLabel: "Tend your orchids 3 times",
   },
   {
     id: "decor-mister",
@@ -344,8 +342,8 @@ export function isUnlockRuleMet(rule: UnlockRule, metrics: SessionUnlockMetrics)
       return true;
     case "blooms":
       return metrics.totalBlooms >= rule.count;
-    case "tidy_ups":
-      return metrics.totalTidyUps >= rule.count;
+    case "care_actions":
+      return metrics.totalCareActions >= rule.count;
     case "propagations":
       return metrics.totalPropagationsCompleted >= rule.count;
     case "portraits":
@@ -403,24 +401,6 @@ export function getPropagationStageLabel(progress: number): {
   };
 }
 
-export const TIDY_UP_LABELS: Record<
-  TidyUpActionType,
-  { label: string; doneMessage: string }
-> = {
-  wipe_leaves: {
-    label: "Wipe Leaves",
-    doneMessage: "Leaves gently wiped — foliage gleams softly in the light.",
-  },
-  trim_spent: {
-    label: "Trim Spent",
-    doneMessage: "Tidied stray dry bits — the silhouette looks crisp and calm.",
-  },
-  turn_light: {
-    label: "Turn Pot",
-    doneMessage: "Turned the pot a quarter-turn for even, balanced light.",
-  },
-};
-
 function makeSessionId(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return `${prefix}-${crypto.randomUUID()}`;
@@ -431,7 +411,7 @@ function makeSessionId(prefix: string): string {
 export function getMetricsFromGarden(garden: GardenState): SessionUnlockMetrics {
   return {
     totalBlooms: garden.totalBlooms ?? 0,
-    totalTidyUps: garden.totalTidyUps ?? 0,
+    totalCareActions: garden.totalCareActions ?? 0,
     totalPropagationsCompleted: garden.totalPropagationsCompleted ?? 0,
     totalPortraitsCreated: (garden.portraits ?? []).length,
     discoveredVariants: garden.discoveredVariants ?? {},
@@ -520,18 +500,12 @@ export function advancePropagations(
 export function sanitizeSessionPlantFields(
   raw: Partial<OrchidPlant>,
 ): Partial<OrchidPlant> {
-  const validTidy = new Set<TidyUpActionType>(["wipe_leaves", "trim_spent", "turn_light"]);
-  const tidyAvailable = Array.isArray(raw.tidyAvailable)
-    ? raw.tidyAvailable.filter((a): a is TidyUpActionType => validTidy.has(a))
-    : undefined;
-
   const pot = getCosmeticById(raw.potId);
   const mount = getCosmeticById(raw.mountId);
   const decor = getCosmeticById(raw.decorId);
   const spot = GREENHOUSE_SPOTS.find((s) => s.id === raw.spotId);
 
   return {
-    ...(tidyAvailable && tidyAvailable.length > 0 ? { tidyAvailable } : {}),
     ...(raw.facing === -1 || raw.facing === 1 ? { facing: raw.facing } : {}),
     ...(pot && pot.category === "pot" ? { potId: pot.id } : {}),
     ...(mount && mount.category === "mount" ? { mountId: mount.id } : {}),
@@ -599,10 +573,6 @@ export function sanitizeSessionGardenFields(
     }
   }
 
-  const totalTidyUps = Math.max(
-    0,
-    typeof raw.totalTidyUps === "number" ? Math.floor(raw.totalTidyUps) : 0,
-  );
   const totalPropagationsCompleted = Math.max(
     0,
     typeof raw.totalPropagationsCompleted === "number"
@@ -614,7 +584,6 @@ export function sanitizeSessionGardenFields(
     ...base,
     propagations,
     portraits,
-    totalTidyUps,
     totalPropagationsCompleted,
     totalPortraitsCreated: portraits.length,
     spotDecor,
@@ -632,62 +601,11 @@ export function sanitizeSessionGardenFields(
   return {
     propagations: synced.garden.propagations,
     portraits: synced.garden.portraits,
-    totalTidyUps: synced.garden.totalTidyUps,
     totalPropagationsCompleted: synced.garden.totalPropagationsCompleted,
     totalPortraitsCreated: synced.garden.totalPortraitsCreated,
     spotDecor: synced.garden.spotDecor,
     unlockedCosmeticIds: synced.garden.unlockedCosmeticIds,
     unlockedSpotIds: synced.garden.unlockedSpotIds,
-  };
-}
-
-/**
- * Optional after-care tidy-up action. Never harms a plant or gates progression.
- */
-export function performTidyUp(
-  inputGarden: GardenState,
-  plantId: string,
-  action: TidyUpActionType,
-  now = Date.now(),
-): {
-  garden: GardenState;
-  feedback: string;
-  newlyUnlockedCosmetics: CosmeticItem[];
-  newlyUnlockedSpots: GreenhouseSpot[];
-} {
-  const idx = inputGarden.orchids.findIndex((o) => o.id === plantId);
-  if (idx === -1) {
-    return {
-      garden: inputGarden,
-      feedback: "Orchid not found.",
-      newlyUnlockedCosmetics: [],
-      newlyUnlockedSpots: [],
-    };
-  }
-
-  const plant = { ...inputGarden.orchids[idx] };
-  const remaining = (plant.tidyAvailable ?? []).filter((a) => a !== action);
-  plant.tidyAvailable = remaining;
-  if (action === "turn_light") {
-    plant.facing = plant.facing === -1 ? 1 : -1;
-  }
-
-  const nextOrchids = [...inputGarden.orchids];
-  nextOrchids[idx] = plant;
-
-  const nextGarden: GardenState = {
-    ...inputGarden,
-    orchids: nextOrchids,
-    totalTidyUps: (inputGarden.totalTidyUps ?? 0) + 1,
-    updatedAt: now,
-  };
-
-  const { garden, newlyUnlockedCosmetics, newlyUnlockedSpots } = syncSessionUnlocks(nextGarden);
-  return {
-    garden,
-    feedback: TIDY_UP_LABELS[action].doneMessage,
-    newlyUnlockedCosmetics,
-    newlyUnlockedSpots,
   };
 }
 

@@ -18,7 +18,6 @@ import {
   sanitizeSessionPlantFields,
   type BloomPortraitCard,
   type PropagationCutting,
-  type TidyUpActionType,
 } from "./orchid-session";
 
 export type CareActionType = "water" | "mist" | "feed" | "repot" | "light";
@@ -60,7 +59,6 @@ export interface OrchidPlant {
   parentNames?: [string, string];
   parentSpeciesIds?: [string, string];
   lastPollinatedAt?: number;
-  tidyAvailable?: TidyUpActionType[];
   facing?: 1 | -1;
   potId?: string;
   mountId?: string;
@@ -111,7 +109,6 @@ export interface GardenState {
   portraits?: BloomPortraitCard[];
   unlockedCosmeticIds?: string[];
   unlockedSpotIds?: string[];
-  totalTidyUps?: number;
   totalPropagationsCompleted?: number;
   totalPortraitsCreated?: number;
   spotDecor?: Record<string, string>;
@@ -467,7 +464,6 @@ export function createInitialGardenState(now = Date.now()): GardenState {
     updatedAt: now,
     propagations: [],
     portraits: [],
-    totalTidyUps: 0,
     totalPropagationsCompleted: 0,
     totalPortraitsCreated: 0,
     spotDecor: {},
@@ -913,9 +909,6 @@ export function applyCareAction(
     }
   }
 
-  if (action === "water" || action === "mist" || action === "feed") {
-    plant.tidyAvailable = ["wipe_leaves", "trim_spent", "turn_light"];
-  }
   if (action === "light") {
     plant.spotId = undefined;
   }

@@ -7,7 +7,7 @@ import type {
   OrchidLifecycleStage,
   OrchidSilhouette,
 } from "@/lib/orchid-catalog";
-import { getCosmeticById, type TidyUpActionType } from "@/lib/orchid-session";
+import { getCosmeticById } from "@/lib/orchid-session";
 import type { CareActionType, PlantIssueId } from "@/lib/orchid-sim";
 
 interface OrchidIllustrationProps {
@@ -18,7 +18,7 @@ interface OrchidIllustrationProps {
   lightPosition: LightPosition;
   issues: PlantIssueId[];
   revealedColor: BloomColorVariant | null;
-  activeEffect?: CareActionType | TidyUpActionType | null;
+  activeEffect?: CareActionType | null;
   reducedMotion?: boolean;
   locked?: boolean;
   size?: "xs" | "sm" | "md" | "lg" | "hero";
@@ -670,25 +670,6 @@ export function OrchidIllustration({
             <circle cx="78" cy="166" r="3" />
             <circle cx="142" cy="166" r="3" />
             <circle cx="110" cy="160" r="3.5" />
-          </g>
-        )}
-        {activeEffect === "wipe_leaves" && (
-          <g fill="#F6E5A6" className={reducedMotion ? "" : "orchid-effect-rise"}>
-            <path d="M72 150 L74 143 L76 150 L83 152 L76 154 L74 161 L72 154 L65 152 Z" />
-            <path d="M144 146 L146 140 L148 146 L154 148 L148 150 L146 156 L144 150 L138 148 Z" />
-          </g>
-        )}
-        {activeEffect === "trim_spent" && (
-          <g stroke="#5C8D76" strokeWidth="2" fill="none" strokeLinecap="round" className={reducedMotion ? "" : "orchid-effect-rise"}>
-            <path d="M95 128 L108 118" />
-            <path d="M126 130 L114 118" />
-            <circle cx="111" cy="115" r="2.5" fill="#89B89D" stroke="none" />
-          </g>
-        )}
-        {activeEffect === "turn_light" && (
-          <g stroke="#C98A2E" strokeWidth="2" fill="none" strokeLinecap="round" className={reducedMotion ? "" : "orchid-effect-rise"}>
-            <path d="M74 196 A44 16 0 0 0 146 196" />
-            <path d="M140 191 L147 196 L141 202" />
           </g>
         )}
       </svg>
