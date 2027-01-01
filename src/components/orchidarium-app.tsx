@@ -1116,7 +1116,6 @@ export function OrchidariumApp({
             onSectionChange={setCollectionSection}
             onAdopt={handleAdopt}
             onQuickAdopt={(speciesId) => handleAdopt(speciesId)}
-            onCreatePortrait={handleCreatePortrait}
           />
         )}
       </main>

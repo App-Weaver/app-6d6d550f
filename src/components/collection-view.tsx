@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Award, Camera, CheckCircle2, Leaf, Lock, Plus, Sparkles } from "lucide-react";
+import { Award, Camera, CheckCircle2, Leaf, Lock, Plus } from "lucide-react";
 import {
   getBloomColor,
   getNextLockedSpecies,
@@ -23,7 +23,6 @@ interface CollectionViewProps {
   onSectionChange?: (section: CollectionSection) => void;
   onAdopt: (speciesId: string, nickname?: string) => void;
   onQuickAdopt: (speciesId: string) => void;
-  onCreatePortrait?: (plantId: string) => void;
 }
 
 function formatPortraitDate(ts: number): string {
@@ -45,7 +44,6 @@ export function CollectionView({
   onSectionChange,
   onAdopt,
   onQuickAdopt,
-  onCreatePortrait,
 }: CollectionViewProps) {
   const [internalSection, setInternalSection] = useState<CollectionSection>("blooms");
   const subTab = section ?? internalSection;
@@ -62,9 +60,6 @@ export function CollectionView({
   const nextLocked = getNextLockedSpecies(garden.totalBlooms);
   const isFull = garden.orchids.length >= MAX_GARDEN_ORCHIDS;
   const portraits = garden.portraits ?? [];
-  const bloomingOrchids = garden.orchids.filter(
-    (o) => o.stage === "bloom" && Boolean(o.revealedColorId),
-  );
 
   return (
     <div className="space-y-4 pb-6">
@@ -124,63 +119,37 @@ export function CollectionView({
         <CatalogView garden={garden} reducedMotion={reducedMotion} onAdopt={onAdopt} />
       ) : subTab === "portraits" ? (
         <div className="space-y-4">
-          {onCreatePortrait && (
-            <div className="rounded-2xl border border-[#E6E2D8] bg-white/95 p-4 shadow-xs">
-              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#1C2521]">
-                <Sparkles className="h-4 w-4 text-[#C98A2E]" />
-                Capture a Bloom Portrait
-              </h3>
-              {bloomingOrchids.length === 0 ? (
-                <p className="mt-1 text-xs text-[#617068]">
-                  Whenever one of your orchids opens into bloom, save a close-up portrait card here
-                  or right from the garden stage.
-                </p>
-              ) : (
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {bloomingOrchids.map((plant) => {
-                    const sp = getSpecies(plant.speciesId);
-                    const col = plant.revealedColorId
-                      ? getBloomColor(plant.speciesId, plant.revealedColorId)
-                      : null;
-                    return (
-                      <button
-                        key={plant.id}
-                        type="button"
-                        onClick={() => onCreatePortrait(plant.id)}
-                        className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#2F5D50] px-3.5 text-xs font-semibold text-white transition hover:bg-[#254B40] active:scale-[0.98]"
-                      >
-                        <Camera className="h-3.5 w-3.5" />
-                        Portrait of {plant.nickname} ({col?.name ?? sp.commonName})
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
           {portraits.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-[#D8D3C8] bg-white/80 p-8 text-center">
               <p className="text-sm font-medium text-[#3C4B43]">Your portrait gallery is ready</p>
               <p className="mt-1 text-xs text-[#617068]">
-                Create close-up botanical cards from your blooming orchids to keep a lasting record
-                of every bloom color and discovery date.
+                When an orchid is in bloom, tap Portrait on its full-screen view to save an instant
+                photo here.
               </p>
             </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {portraits.map((card) => {
+            <div className="grid grid-cols-1 gap-6 px-2 py-2 sm:grid-cols-2">
+              {portraits.map((card, idx) => {
                 const sp = getSpecies(card.speciesId);
                 const col = getBloomColor(card.speciesId, card.colorId) ?? sp.colors[0];
+                const tilts = [
+                  "-rotate-[1.25deg]",
+                  "rotate-[1.1deg]",
+                  "rotate-[0.75deg]",
+                  "-rotate-[0.9deg]",
+                ];
+                const tiltClass = reducedMotion ? "" : `${tilts[idx % tilts.length]} hover:rotate-0 hover:-translate-y-1`;
+
                 return (
                   <article
                     key={card.id}
-                    className="overflow-hidden rounded-3xl border border-[#E6E2D8] bg-white/95 shadow-xs"
+                    className={`group flex flex-col rounded-[4px] border border-[#E5E0D6] bg-[#FDFDFB] p-3 pb-5 shadow-[0_10px_24px_-10px_rgba(28,37,33,0.22),0_2px_6px_-1px_rgba(28,37,33,0.08)] transition-all duration-300 hover:shadow-[0_16px_30px_-10px_rgba(28,37,33,0.26)] ${tiltClass}`}
                   >
+                    {/* Square Polaroid Photo Window */}
                     <div
-                      className="flex items-center justify-center py-4"
+                      className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-[2px] border border-[#DDD7CB]/80 shadow-[inset_0_0_24px_rgba(28,37,33,0.08)]"
                       style={{
-                        background: `radial-gradient(circle at 50% 35%, ${col.petal}33 0%, #FAF8F3 72%)`,
+                        background: `radial-gradient(circle at 50% 38%, ${col.petal}38 0%, #F7F4EC 68%, #EAE4D7 100%)`,
                       }}
                     >
                       <OrchidIllustration
@@ -196,22 +165,35 @@ export function CollectionView({
                         mountId={card.mountId}
                         size="md"
                       />
+                      {/* Subtle instant-film sheen */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/[0.04] via-transparent to-white/25"
+                      />
                     </div>
-                    <div className="border-t border-[#EFECE4] px-4 py-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <h4 className="truncate text-sm font-semibold text-[#1C2521]">
+
+                    {/* Classic Polaroid Bottom Caption Chin */}
+                    <div className="mt-3.5 px-1 text-left">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h4 className="truncate font-serif text-base font-semibold tracking-tight text-[#1C2521]">
                           {card.plantNickname}
                         </h4>
-                        <span className="shrink-0 rounded-full bg-[#EEF4F0] px-2.5 py-0.5 text-[10px] font-medium text-[#2C5E4F]">
+                        <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-[#2C5E4F]">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full border border-black/15"
+                            style={{ backgroundColor: col.petal }}
+                          />
                           {col.name}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-[#526059]">
-                        {sp.commonName} · <span className="italic">{sp.name}</span>
-                      </p>
-                      <p className="mt-1.5 text-[11px] text-[#7A847E]">
-                        Discovered {formatPortraitDate(card.discoveredAt)}
-                      </p>
+                      <div className="mt-1 flex items-baseline justify-between gap-2 text-[11px] text-[#647069]">
+                        <p className="truncate">
+                          {sp.commonName} · <span className="italic">{sp.name}</span>
+                        </p>
+                        <time className="shrink-0 font-mono text-[10px] text-[#848F89]">
+                          {formatPortraitDate(card.discoveredAt)}
+                        </time>
+                      </div>
                     </div>
                   </article>
                 );
